@@ -19,4 +19,5 @@ interface MedicationScheduleRepository {
     suspend fun cancelSnooze(groupId: Long)
     suspend fun skipSchedule(groupId: Long, date: LocalDate = LocalDate.now(), notificationId: Int? = null)
     suspend fun reactivateSchedule(groupId: Long)
+    suspend fun undoIntake(groupId: Long)
 }

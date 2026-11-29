@@ -114,4 +114,20 @@ class MedicationScheduleRepositoryTest {
         coVerify(exactly = 1) { mockGroupDao.clearGroupResolutionToday(5L) }
         coVerify(exactly = 1) { mockGroupDao.clearCrossRefResolutions(5L) }
     }
+
+    @Test
+    fun `undoIntake clears resolution in Room and reschedules regular alarm`() = runTest {
+        repository.undoIntake(5L)
+
+        verify(exactly = 1) { mockNotificationHelper.cancelAllForGroup(5L) }
+        verify(exactly = 1) { mockAlarmScheduler.cancelRingTimeout(5L) }
+        coVerify(exactly = 1) { mockGroupDao.clearGroupResolutionToday(5L) }
+        coVerify(exactly = 1) { mockGroupDao.clearCrossRefResolutions(5L) }
+        verify(exactly = 1) {
+            mockAlarmScheduler.schedule(
+                match { it.lastTakenDate == null && it.lastSkippedDate == null && it.snoozeUntilEpochMs == null },
+                any()
+            )
+        }
+    }
 }

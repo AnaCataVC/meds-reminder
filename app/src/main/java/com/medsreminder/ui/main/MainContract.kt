@@ -59,6 +59,7 @@ sealed interface MainUiIntent {
     // Group & Schedule Actions
     data class ToggleGroupActive(val groupId: Long, val isActive: Boolean) : MainUiIntent
     data class ConfirmIntakeToday(val groupId: Long) : MainUiIntent
+    data class UndoIntake(val groupId: Long) : MainUiIntent
     data class ReactivateSchedule(val groupId: Long) : MainUiIntent
     data class SnoozeGroup(val groupId: Long, val minutes: Int) : MainUiIntent
     data class CancelSnooze(val groupId: Long) : MainUiIntent
@@ -88,7 +89,11 @@ sealed interface MainUiIntent {
  * One-shot side effects emitted to the UI (e.g. snackbars, toasts).
  */
 sealed interface MainSideEffect {
-    data class ShowSnackbar(val message: String) : MainSideEffect
+    data class ShowSnackbar(
+        val message: String,
+        val actionLabel: String? = null,
+        val onActionIntent: MainUiIntent? = null
+    ) : MainSideEffect
     data object RequestExactAlarmPermission : MainSideEffect
     data object NavigateBack : MainSideEffect
 }

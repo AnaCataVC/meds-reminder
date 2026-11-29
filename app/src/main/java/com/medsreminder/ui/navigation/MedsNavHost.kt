@@ -26,6 +26,7 @@ import androidx.navigation.navArgument
 import com.medsreminder.ui.main.MainSideEffect
 import com.medsreminder.ui.main.MainViewModel
 import com.medsreminder.ui.screens.*
+import kotlinx.coroutines.launch
 
 sealed class BottomNavTab(
     val route: String,
@@ -63,7 +64,19 @@ fun MedsAppScaffold(
     LaunchedEffect(viewModel.sideEffects) {
         viewModel.sideEffects.collect { effect ->
             when (effect) {
-                is MainSideEffect.ShowSnackbar -> snackbarHostState.showSnackbar(effect.message)
+                is MainSideEffect.ShowSnackbar -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = effect.message,
+                            actionLabel = effect.actionLabel,
+                            duration = SnackbarDuration.Short
+                        )
+                        if (result == SnackbarResult.ActionPerformed && effect.onActionIntent != null) {
+                            viewModel.onIntent(effect.onActionIntent)
+                        }
+                    }
+                }
                 is MainSideEffect.RequestExactAlarmPermission -> onRequestAlarmPermission()
                 is MainSideEffect.NavigateBack -> navController.navigateUp()
             }

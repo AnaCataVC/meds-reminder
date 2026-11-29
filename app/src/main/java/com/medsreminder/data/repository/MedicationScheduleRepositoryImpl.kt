@@ -109,4 +109,18 @@ class MedicationScheduleRepositoryImpl(
         }
         widgetUpdater?.notifyWidgetsChanged()
     }
+
+    override suspend fun undoIntake(groupId: Long) {
+        notificationHelper.cancelAllForGroup(groupId)
+        alarmScheduler.cancelRingTimeout(groupId)
+        groupDao.clearGroupResolutionToday(groupId)
+        groupDao.clearCrossRefResolutions(groupId)
+
+        val groupWithMeds = groupDao.getGroupById(groupId)
+        if (groupWithMeds != null) {
+            val updatedGroup = groupWithMeds.group.copy(lastTakenDate = null, lastSkippedDate = null, snoozeUntilEpochMs = null)
+            alarmScheduler.schedule(updatedGroup, groupWithMeds.medications)
+        }
+        widgetUpdater?.notifyWidgetsChanged()
+    }
 }

@@ -137,6 +137,7 @@ class MainViewModel(
 
             is MainUiIntent.ToggleGroupActive -> toggleGroupActive(intent.groupId, intent.isActive)
             is MainUiIntent.ConfirmIntakeToday -> confirmIntakeToday(intent.groupId)
+            is MainUiIntent.UndoIntake -> undoIntake(intent.groupId)
             is MainUiIntent.ReactivateSchedule -> reactivateSchedule(intent.groupId)
             is MainUiIntent.SnoozeGroup -> snoozeGroup(intent.groupId, intent.minutes)
             is MainUiIntent.CancelSnooze -> cancelSnooze(intent.groupId)
@@ -343,7 +344,20 @@ class MainViewModel(
         viewModelScope.launch {
             val today = LocalDate.now()
             scheduleRepository.confirmIntake(groupId, today)
-            _sideEffects.send(MainSideEffect.ShowSnackbar("¡Toma confirmada para hoy!"))
+            _sideEffects.send(
+                MainSideEffect.ShowSnackbar(
+                    message = "¡Toma confirmada para hoy!",
+                    actionLabel = "Deshacer",
+                    onActionIntent = MainUiIntent.UndoIntake(groupId)
+                )
+            )
+        }
+    }
+
+    private fun undoIntake(groupId: Long) {
+        viewModelScope.launch {
+            scheduleRepository.undoIntake(groupId)
+            _sideEffects.send(MainSideEffect.ShowSnackbar("Toma desmarcada para hoy"))
         }
     }
 

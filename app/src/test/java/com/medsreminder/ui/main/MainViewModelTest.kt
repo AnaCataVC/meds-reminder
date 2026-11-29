@@ -290,4 +290,29 @@ class MainViewModelTest {
             assertEquals(15, updated.defaultSnoozeMinutes)
         }
     }
+
+    @Test
+    fun `confirmIntakeToday emits snackbar with Deshacer action pointing to UndoIntake`() = runTest {
+        viewModel.sideEffects.test {
+            viewModel.onIntent(MainUiIntent.ConfirmIntakeToday(groupId = 9L))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            coVerify(exactly = 1) { mockScheduleRepository.confirmIntake(9L, LocalDate.now()) }
+            val effect = awaitItem() as MainSideEffect.ShowSnackbar
+            assertEquals("Deshacer", effect.actionLabel)
+            assertEquals(MainUiIntent.UndoIntake(9L), effect.onActionIntent)
+        }
+    }
+
+    @Test
+    fun `undoIntake intent delegates to repository and emits confirmation snackbar`() = runTest {
+        viewModel.sideEffects.test {
+            viewModel.onIntent(MainUiIntent.UndoIntake(groupId = 9L))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            coVerify(exactly = 1) { mockScheduleRepository.undoIntake(9L) }
+            val effect = awaitItem() as MainSideEffect.ShowSnackbar
+            assertEquals("Toma desmarcada para hoy", effect.message)
+        }
+    }
 }

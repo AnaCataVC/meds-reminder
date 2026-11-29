@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.MusicNote
@@ -154,6 +155,9 @@ fun HorariosScreen(
                             },
                             onConfirmToday = {
                                 onIntent(MainUiIntent.ConfirmIntakeToday(groupWithMeds.group.id))
+                            },
+                            onUndoToday = {
+                                onIntent(MainUiIntent.UndoIntake(groupWithMeds.group.id))
                             },
                             onReactivateToday = {
                                 onIntent(MainUiIntent.ReactivateSchedule(groupWithMeds.group.id))
@@ -347,6 +351,7 @@ private fun HorarioReminderCard(
     defaultSnoozeMinutes: Int,
     onToggleActive: (Boolean) -> Unit,
     onConfirmToday: () -> Unit,
+    onUndoToday: () -> Unit,
     onReactivateToday: () -> Unit,
     onSnooze: (Int) -> Unit,
     onCancelSnooze: () -> Unit,
@@ -674,7 +679,7 @@ private fun HorarioReminderCard(
                     }
                 }
 
-                // Action Button: Reactivate when skipped today, otherwise Confirm Intake Button
+                // Action Button: Reactivate when skipped today, Undo when taken today, otherwise Confirm Intake Button
                 if (isSkippedToday) {
                     FilledTonalButton(
                         onClick = onReactivateToday,
@@ -702,10 +707,37 @@ private fun HorarioReminderCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                } else if (isTakenToday) {
+                    FilledTonalButton(
+                        onClick = onUndoToday,
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .fillMaxHeight(),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = "Deshacer toma",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Deshacer",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 } else {
                     Button(
                         onClick = onConfirmToday,
-                        enabled = !isTakenToday && !isRestDay,
+                        enabled = !isRestDay,
                         modifier = Modifier
                             .weight(1.3f)
                             .fillMaxHeight(),
@@ -722,7 +754,7 @@ private fun HorarioReminderCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isTakenToday) "¡Listo!" else "Marcar tomado",
+                            text = "Marcar tomado",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             maxLines = 1,
