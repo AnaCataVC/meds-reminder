@@ -30,6 +30,10 @@ Two critical usability issues were reported in the full-screen alarm screen (`Al
   1. Apply `.weight(1f, fill = false)` to the middle medication `Card`. In Compose layout measurement, non-weighted children (the top header and the bottom action buttons) are measured first and guaranteed their full intrinsic height, while the weighted `Card` takes at most the remaining space between them (`fill = false` ensures it stays compact when there are only 1–2 medications).
   2. Wrap the medication list inside the `Card` with `Box(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()))` so users can scroll through arbitrarily large medication lists while the primary confirmation, snooze, and skip buttons remain permanently pinned at the bottom.
 
+### C. Short Screens Starve the Weighted Card (Galaxy Z Flip Cover Screen)
+- **The Pitfall:** Fix B guarantees the header and buttons their full height and gives the card only what is left. On a short screen (the Z Flip cover screen is roughly 350dp tall) the header (~220dp) plus buttons (~125dp) already fill the height, so the card gets close to zero and only its top edge shows: no medications visible.
+- **The Solution:** `AlarmPopupContent` measures its height with `BoxWithConstraints`. Below `AlarmActivity.COMPACT_ALARM_HEIGHT` it switches to a compact layout: a small header without the pulsing badge, and the header plus the medication card in one weighted `verticalScroll` column (the card no longer scrolls on its own, since nested same-direction scrolling is unsupported), with the buttons still pinned below. Bottom sheets shown from this screen must scroll too.
+
 ---
 
 ## 3. Reference Summary
@@ -38,3 +42,4 @@ Two critical usability issues were reported in the full-screen alarm screen (`Al
 | :--- | :--- | :--- |
 | **Lockscreen Window** | Calling `requestDismissKeyguard()` or `FLAG_DISMISS_KEYGUARD` in `AlarmActivity.onCreate()` | Use only `setShowWhenLocked(true)`, `setTurnScreenOn(true)`, `FLAG_SHOW_WHEN_LOCKED`, `FLAG_TURN_SCREEN_ON`, `FLAG_KEEP_SCREEN_ON` |
 | **Full-Screen Layout** | Unweighted dynamic `Card` inside `Column(Arrangement.SpaceBetween)` | Pin header and footer; constrain middle `Card` with `.weight(1f, fill = false)` and inner `.verticalScroll()` |
+| **Short Screens** | Fixed-size header assumed to fit (cover screens, landscape) | Below `COMPACT_ALARM_HEIGHT`, compact header and one scroll for header + medications |
