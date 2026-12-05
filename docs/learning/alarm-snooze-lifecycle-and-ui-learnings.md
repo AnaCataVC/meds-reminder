@@ -1,5 +1,5 @@
 > **Created:** 2026-08-24
-> **Last Updated:** 2026-08-24
+> **Last Updated:** 2026-12-05
 
 # Learnings: Alarm Snooze Lifecycle Invalidation and Compose Card UX Cohesion
 
@@ -17,10 +17,15 @@ During daily medication tracking interactions, we addressed three critical usabi
 - **Issue:** Pospone / Snooze triggers register an exact one-shot alarm via `AlarmManager.setAlarmClock()`. Marking a group as taken in the Room database (`markGroupAsTaken`) cleared the `snooze_until_epoch_ms` timestamp in the database, but left the active OS `PendingIntent` intact in the system `AlarmManager`.
 - **Consequence:** Even after confirming the intake in the UI, the postponed alarm still went off at the snooze trigger time.
 - **Solution:** 
-  In `MainViewModel.confirmIntakeToday()`:
-  1. Dismiss active notifications via `NotificationHelper.cancelNotification()`.
-  2. Invoke `alarmScheduler.cancel(group)` to invalidate the active `PendingIntent` and pre-alarm triggers in `AlarmManager`.
-  3. Re-schedule the regular daily cycle for the next scheduled day using `alarmScheduler.schedule(group)`.
+  Originally done in `MainViewModel.confirmIntakeToday()`; it now lives in
+  `MedicationScheduleRepositoryImpl.confirmIntake()` so every surface gets it (AGENTS.md rule 2):
+  1. Dismiss active notifications and audio via `NotificationHelper.cancelAllForGroup()`.
+  2. Cancel the ring timeout and write the new state to Room.
+  3. Re-schedule via `alarmScheduler.schedule(group, medications)`; the same request code replaces the queued snooze `PendingIntent`.
+- **Snooze target:** "postpone N minutes" follows one rule on every surface,
+  `AndroidAlarmScheduler.snoozeTarget` via `MedicationScheduleRepository.snoozeBy`: an active
+  snooze grows by N, a due or ringing dose rings N minutes from now, and an upcoming dose moves N
+  minutes past its scheduled time (never earlier).
 
 ---
 
@@ -45,7 +50,7 @@ During daily medication tracking interactions, we addressed three critical usabi
 
 | Area | Pitfall | Recommended Pattern |
 | :--- | :--- | :--- |
-| **Snooze Lifecycle** | Clearing DB snooze timestamp without canceling `PendingIntent` | Always pair database updates with `alarmScheduler.cancel(group)` and `schedule(group)` |
-| **Notification Sync** | Leaving notification visible after in-app confirmation | Call `notificationHelper.cancelNotification(groupId)` on intake confirmation |
+| **Snooze Lifecycle** | Clearing DB snooze timestamp without canceling `PendingIntent` | Go through `MedicationScheduleRepository`, which reschedules after every state write |
+| **Notification Sync** | Leaving notification visible after in-app confirmation | The repository calls `notificationHelper.cancelAllForGroup(groupId)` on every transition |
 | **Card Styling** | Opaque `surfaceVariant` grey backgrounds | Use uniform `surfaceContainerLow` with subtle badge status |
 | **Button Action** | Ambiguous infinitive `"Tomar"` | Use explicit action `"Marcar tomado"` |

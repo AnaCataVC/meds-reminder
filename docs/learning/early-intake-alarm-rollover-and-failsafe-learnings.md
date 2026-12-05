@@ -41,12 +41,14 @@ if (alreadyTakenToday || targetDateTime.isBefore(referenceNow) || targetDateTime
 If the medication was marked as taken today (or on or after the target schedule date), the scheduler unconditionally advances to the next valid weekday according to `daysOfWeekMask`.
 
 ### 2. Multi-Layer Dispatch Fail-Safe in `AlarmReceiver`
-In `AlarmReceiver.onReceive`:
+In `AlarmReceiver.onReceive` (current form; the date is the dose's own day, and "resolved" is the
+shared `MedicationGroupEntity.isResolvedFor`, which treats a later stored date as resolved, so an
+early intake recorded from a pre-alarm before midnight still counts):
 ```kotlin
-val today = LocalDate.now()
-val isAlreadyTakenToday = groupWithMeds.group.lastTakenDate?.isEqual(today) == true
+val doseDate = AndroidAlarmScheduler.currentDoseDate(group, groupWithMeds.medications)
+val isAlreadyResolvedToday = group.isResolvedFor(doseDate)
 
-if (isPersonSuspended || isAlreadyTakenToday) {
+if (isPersonSuspended || isAlreadyResolvedToday) {
     if (action == ACTION_FIRE_ALARM) {
         // Automatically reschedule for the next valid day without alerting
         alarmScheduler.schedule(groupWithMeds.group)
@@ -56,16 +58,21 @@ if (isPersonSuspended || isAlreadyTakenToday) {
 ```
 
 ### 3. Explicit In-Memory Copy & Dual-Notification Invalidation
-In `AlarmActivity`, `NotificationActionReceiver`, and `MainViewModel`:
+This sequence now lives only in `MedicationScheduleRepositoryImpl` (AGENTS.md rule 2); every
+surface (alarm screen, notification actions, schedule card, widgets) calls the repository instead
+of repeating it:
 ```kotlin
-groupDao.markGroupAsTaken(groupId, today)
-notificationHelper.cancelNotification(groupId.toInt())          // Main alarm notification
-notificationHelper.cancelNotification(groupId.toInt() + 100000) // Pre-alarm notification
+notificationHelper.cancelAllForGroup(groupId, notificationId) // main, pre-alarm and undo notifications
+alarmScheduler.cancelRingTimeout(groupId)
+groupDao.markGroupAsTaken(groupId, date)
 
 // Ensure refreshed state is scheduled
-val updatedGroup = group.copy(lastTakenDate = today, snoozeUntilEpochMs = null)
-alarmScheduler.schedule(updatedGroup)
+val updatedGroup = group.copy(lastTakenDate = date, snoozeUntilEpochMs = null)
+alarmScheduler.schedule(updatedGroup, medications)
 ```
+Surfaces without a dose date of their own (card, widget) use `confirmManualIntake`, which
+resolves a dose still open from a previous day (snoozed past midnight, or still ringing) before
+falling back to today.
 
 ---
 
@@ -74,6 +81,6 @@ alarmScheduler.schedule(updatedGroup)
 | Layer | Pitfall | Hardened Pattern |
 | :--- | :--- | :--- |
 | **Scheduler** | Target time in the future treated as pending today | Check `lastTakenDate >= targetDate` to force rollover to next cycle |
-| **Receiver** | Blindly dispatching alarm UI upon OS wake-up | Check `lastTakenDate == LocalDate.now()` as a fail-safe gate |
-| **Action Handlers** | Passing stale in-memory entity copies to scheduler | Use `group.copy(lastTakenDate = today)` or refetch from DAO |
-| **Notifications** | Orphaned pre-alarm notifications lingering | Cancel both `groupId` and `groupId + 100000` identifiers |
+| **Receiver** | Blindly dispatching alarm UI upon OS wake-up | Check `group.isResolvedFor(doseDate)` as a fail-safe gate |
+| **Action Handlers** | Passing stale in-memory entity copies to scheduler | Go through `MedicationScheduleRepository`, which refetches from the DAO |
+| **Notifications** | Orphaned pre-alarm notifications lingering | `NotificationHelper.cancelAllForGroup` (uses the named ID offsets) |
