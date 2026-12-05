@@ -1,5 +1,6 @@
 package com.medsreminder.ui.screens
 
+import com.medsreminder.utils.TimeFormat
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,11 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.medsreminder.R
 import com.medsreminder.data.local.entity.MedicationEntity
 import com.medsreminder.data.local.entity.PersonEntity
 import com.medsreminder.ui.dialogs.AddEditMedicationSheet
@@ -73,7 +76,7 @@ fun AddEditGroupScreen(
         mutableStateOf(existingGroup?.group?.ringtoneUriString)
     }
     val ringtoneTitle = remember(ringtoneUriString) {
-        ringtoneTitle(context, ringtoneUriString, nullLabel = "Usar el sonido de la persona")
+        ringtoneTitle(context, ringtoneUriString, nullLabel = context.getString(R.string.forms_group_ringtone_inherit))
     }
     var advanceNoticeMinutes by remember(existingGroup) {
         mutableStateOf(existingGroup?.group?.advanceNoticeMinutes ?: 15)
@@ -127,8 +130,8 @@ fun AddEditGroupScreen(
     if (showDeleteConfirm && groupId != null) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Eliminar Horario") },
-            text = { Text("¿Deseas eliminar este recordatorio y cancelar su alarma?") },
+            title = { Text(stringResource(R.string.forms_group_delete_title)) },
+            text = { Text(stringResource(R.string.forms_group_delete_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -137,12 +140,12 @@ fun AddEditGroupScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Eliminar")
+                    Text(stringResource(R.string.forms_action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.forms_action_cancel))
                 }
             }
         )
@@ -152,11 +155,11 @@ fun AddEditGroupScreen(
         val timePickerState = rememberTimePickerState(
             initialHour = scheduledTime.hour,
             initialMinute = scheduledTime.minute,
-            is24Hour = false
+            is24Hour = TimeFormat.is24Hour(context)
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
-            title = { Text("Selecciona la hora de la alarma") },
+            title = { Text(stringResource(R.string.forms_group_time_picker_title)) },
             text = {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     TimePicker(state = timePickerState)
@@ -169,12 +172,12 @@ fun AddEditGroupScreen(
                         showTimePicker = false
                     }
                 ) {
-                    Text("Aceptar")
+                    Text(stringResource(R.string.forms_action_accept))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.forms_action_cancel))
                 }
             }
         )
@@ -185,13 +188,13 @@ fun AddEditGroupScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (groupId == null) "Nuevo Horario" else "Editar Horario",
+                        text = if (groupId == null) stringResource(R.string.forms_group_title_new) else stringResource(R.string.forms_group_title_edit),
                         fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.forms_action_back))
                     }
                 },
                 actions = {
@@ -199,7 +202,7 @@ fun AddEditGroupScreen(
                         IconButton(onClick = { showDeleteConfirm = true }) {
                             Icon(
                                 imageVector = Icons.Outlined.Delete,
-                                contentDescription = "Eliminar Horario",
+                                contentDescription = stringResource(R.string.forms_group_delete_title),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -224,12 +227,12 @@ fun AddEditGroupScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "1. Persona asignada *",
+                        text = stringResource(R.string.forms_group_step1_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = { showInlinePersonSheet = true }) {
-                        Text("+ Nueva Persona")
+                        Text(stringResource(R.string.forms_group_new_person))
                     }
                 }
 
@@ -244,7 +247,7 @@ fun AddEditGroupScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "No tienes perfiles creados todavía. Crea un perfil para asignar este horario.",
+                                text = stringResource(R.string.forms_group_no_profiles),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -255,7 +258,7 @@ fun AddEditGroupScreen(
                             ) {
                                 Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Crear Primera Persona", fontSize = 13.sp)
+                                Text(stringResource(R.string.forms_group_create_first_person), fontSize = 13.sp)
                             }
                         }
                     }
@@ -291,7 +294,7 @@ fun AddEditGroupScreen(
             // 2. Nombre del Horario
             Column {
                 Text(
-                    text = "2. Nombre del Recordatorio *",
+                    text = stringResource(R.string.forms_group_step2_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -299,13 +302,13 @@ fun AddEditGroupScreen(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    placeholder = { Text("ej. Dosis de la Mañana, Antes de Dormir") },
+                    placeholder = { Text(stringResource(R.string.forms_group_name_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     supportingText = {
                         if (name.isBlank()) {
-                            Text("Requerido para identificar el recordatorio", color = MaterialTheme.colorScheme.outline)
+                            Text(stringResource(R.string.forms_group_name_required), color = MaterialTheme.colorScheme.outline)
                         }
                     }
                 )
@@ -314,7 +317,7 @@ fun AddEditGroupScreen(
             // 3. Hora Exacta
             Column {
                 Text(
-                    text = "3. Hora programada *",
+                    text = stringResource(R.string.forms_group_step3_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -343,13 +346,13 @@ fun AddEditGroupScreen(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = scheduledTime.format(DateTimeFormatter.ofPattern("hh:mm a")),
+                                text = TimeFormat.format(context, scheduledTime),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         TextButton(onClick = { showTimePicker = true }) {
-                            Text("Cambiar Hora")
+                            Text(stringResource(R.string.forms_group_change_time))
                         }
                     }
                 }
@@ -363,18 +366,18 @@ fun AddEditGroupScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "4. Medicamentos incluidos",
+                        text = stringResource(R.string.forms_group_step4_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = { showInlineMedSheet = true }) {
-                        Text("+ Nuevo Fármaco")
+                        Text(stringResource(R.string.forms_group_new_medication))
                     }
                 }
 
                 if (state.catalogMedications.isEmpty()) {
                     Text(
-                        text = "No hay fármacos en el catálogo. Puedes agregar uno con '+ Nuevo Fármaco'.",
+                        text = stringResource(R.string.forms_group_no_catalog_medications),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -413,7 +416,7 @@ fun AddEditGroupScreen(
             // 5. Tono de Alarma
             Column {
                 Text(
-                    text = "5. Sonido de Alarma",
+                    text = stringResource(R.string.forms_group_step5_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -451,7 +454,7 @@ fun AddEditGroupScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Toca para elegir un sonido solo para este horario",
+                                    text = stringResource(R.string.forms_group_ringtone_hint),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -466,7 +469,7 @@ fun AddEditGroupScreen(
                 }
                 if (ringtoneUriString != null) {
                     TextButton(onClick = { ringtoneUriString = null }) {
-                        Text("Usar el sonido de la persona")
+                        Text(stringResource(R.string.forms_group_ringtone_inherit))
                     }
                 }
             }
@@ -474,12 +477,12 @@ fun AddEditGroupScreen(
             // 6. Aviso Previo Silencioso
             Column {
                 Text(
-                    text = "6. Aviso Previo Silencioso",
+                    text = stringResource(R.string.forms_group_step6_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Recibe una notificación silenciosa antes de que suene la alarma para tomarla o cancelarla por hoy.",
+                    text = stringResource(R.string.forms_group_advance_notice_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -490,9 +493,9 @@ fun AddEditGroupScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
-                        0 to "Sin aviso",
-                        15 to "15 min antes",
-                        30 to "30 min antes"
+                        0 to stringResource(R.string.forms_group_advance_none),
+                        15 to stringResource(R.string.forms_group_advance_15),
+                        30 to stringResource(R.string.forms_group_advance_30)
                     ).forEach { (mins, label) ->
                         val isSelected = advanceNoticeMinutes == mins
                         FilterChip(
@@ -517,6 +520,16 @@ fun AddEditGroupScreen(
             val isPersonMissing = selectedPersonId == 0L
             val canSave = !isNameMissing && !isPersonMissing
 
+            // Soft warning only: saving without medications is allowed
+            if (selectedMedicationIds.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.forms_group_no_medications_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+
             Button(
                 onClick = {
                     onIntent(
@@ -540,7 +553,7 @@ fun AddEditGroupScreen(
                 Icon(Icons.Default.Check, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (groupId == null) "Guardar y Activar Alarma" else "Actualizar Horario",
+                    text = if (groupId == null) stringResource(R.string.forms_group_save_new) else stringResource(R.string.forms_group_save_edit),
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
@@ -548,11 +561,16 @@ fun AddEditGroupScreen(
 
             if (!canSave) {
                 val missingList = mutableListOf<String>()
-                if (isPersonMissing) missingList.add("seleccionar una persona (paso 1)")
-                if (isNameMissing) missingList.add("escribir el nombre del recordatorio (paso 2)")
+                if (isPersonMissing) missingList.add(stringResource(R.string.forms_group_missing_person))
+                if (isNameMissing) missingList.add(stringResource(R.string.forms_group_missing_name))
+                val missingText = if (missingList.size == 2) {
+                    stringResource(R.string.forms_group_missing_both, missingList[0], missingList[1])
+                } else {
+                    missingList.joinToString()
+                }
 
                 Text(
-                    text = "⚠️ Para guardar debes: ${missingList.joinToString(" y ")}.",
+                    text = stringResource(R.string.forms_group_missing_warning, missingText),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp)

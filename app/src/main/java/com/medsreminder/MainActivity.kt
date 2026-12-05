@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        // Notification permission state updated
+        // A denial must surface right away as the Horarios banner, not on the next resume.
+        viewModel.checkExactAlarmPermission()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

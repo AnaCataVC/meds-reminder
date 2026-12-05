@@ -41,6 +41,9 @@ interface MedicationGroupDao {
     @Query("DELETE FROM medication_group_cross_ref WHERE group_id = :groupId")
     suspend fun deleteCrossRefsForGroup(groupId: Long)
 
+    @Query("SELECT * FROM medication_group_cross_ref WHERE group_id = :groupId")
+    suspend fun getCrossRefsForGroup(groupId: Long): List<MedicationGroupCrossRef>
+
     @Query("UPDATE medication_groups SET last_taken_date = :date, last_skipped_date = NULL, snooze_until_epoch_ms = NULL WHERE id = :groupId")
     suspend fun markGroupAsTaken(groupId: Long, date: LocalDate)
 
@@ -96,10 +99,13 @@ interface MedicationGroupDao {
         val upsertedId = upsertGroup(group)
         val groupId = if (group.id == 0L) upsertedId else group.id
 
+        // Medications that stay in the group keep today's per-medication taken/skipped state;
+        // only removed ones lose theirs.
+        val previousByMedication = getCrossRefsForGroup(groupId).associateBy { it.medicationId }
         deleteCrossRefsForGroup(groupId)
         if (medicationIds.isNotEmpty()) {
             val crossRefs = medicationIds.map { medId ->
-                MedicationGroupCrossRef(groupId = groupId, medicationId = medId)
+                previousByMedication[medId] ?: MedicationGroupCrossRef(groupId = groupId, medicationId = medId)
             }
             insertCrossRefs(crossRefs)
         }

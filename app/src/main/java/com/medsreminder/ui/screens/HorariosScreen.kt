@@ -1,6 +1,8 @@
 package com.medsreminder.ui.screens
 
 import android.graphics.Color as AndroidColor
+import androidx.compose.ui.platform.LocalContext
+import com.medsreminder.core.notification.NotificationHelper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -23,13 +25,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.medsreminder.R
 import com.medsreminder.core.alarm.AndroidAlarmScheduler
 import com.medsreminder.data.local.entity.MedicationGroupWithMedications
 import com.medsreminder.data.local.entity.PersonEntity
+import com.medsreminder.ui.components.rememberCurrentDate
+import com.medsreminder.utils.TimeFormat
 import com.medsreminder.ui.dialogs.AddEditPersonSheet
 import com.medsreminder.ui.dialogs.SnoozeOptionsSheet
 import com.medsreminder.ui.main.MainUiIntent
@@ -75,7 +85,7 @@ fun HorariosScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Meds Reminder",
+                            text = stringResource(R.string.schedule_app_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -90,7 +100,7 @@ fun HorariosScreen(
             ExtendedFloatingActionButton(
                 onClick = { onNavigateToAddGroup(null) },
                 icon = { Icon(Icons.Default.AlarmAdd, contentDescription = null) },
-                text = { Text("Nuevo Horario") },
+                text = { Text(stringResource(R.string.schedule_new_schedule)) },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
@@ -102,8 +112,20 @@ fun HorariosScreen(
                 .padding(paddingValues)
         ) {
             // Permission Banner
+            if (!state.hasNotificationPermission) {
+                val context = LocalContext.current
+                PermissionWarningBanner(
+                    title = stringResource(R.string.schedule_notifications_disabled_title),
+                    message = stringResource(R.string.schedule_notifications_disabled_message),
+                    onActionClick = { context.startActivity(NotificationHelper.appNotificationSettingsIntent(context)) }
+                )
+            }
             if (!state.hasExactAlarmPermission) {
-                PermissionWarningBanner(onActionClick = onRequestAlarmPermission)
+                PermissionWarningBanner(
+                    title = stringResource(R.string.schedule_exact_alarm_title),
+                    message = stringResource(R.string.schedule_exact_alarm_message),
+                    onActionClick = onRequestAlarmPermission
+                )
             }
 
             // Person Filter Chips
@@ -129,11 +151,13 @@ fun HorariosScreen(
             if (state.groupsWithMedications.isEmpty() && !state.isLoading) {
                 EmptyHorariosPlaceholder(
                     hasPersons = state.persons.isNotEmpty(),
+                    filteredPersonName = state.persons.find { it.id == state.selectedPersonId }?.name,
                     onAddPerson = { showAddPersonSheet = true },
                     onAddGroup = { onNavigateToAddGroup(null) },
                     modifier = Modifier.weight(1f)
                 )
             } else {
+                val today = rememberCurrentDate()
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -149,6 +173,7 @@ fun HorariosScreen(
                         HorarioReminderCard(
                             groupWithMeds = groupWithMeds,
                             person = person,
+                            today = today,
                             defaultSnoozeMinutes = state.defaultSnoozeMinutes,
                             onToggleActive = { isActive ->
                                 onIntent(MainUiIntent.ToggleGroupActive(groupWithMeds.group.id, isActive))
@@ -200,7 +225,7 @@ private fun PersonFilterBar(
             FilterChip(
                 selected = selectedPersonId == null,
                 onClick = { onPersonSelected(null) },
-                label = { Text("Todos") },
+                label = { Text(stringResource(R.string.schedule_filter_all)) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.People,
@@ -234,7 +259,7 @@ private fun PersonFilterBar(
         item {
             AssistChip(
                 onClick = onAddPersonClick,
-                label = { Text("+ Persona") },
+                label = { Text(stringResource(R.string.schedule_filter_add_person)) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.PersonAdd,
@@ -289,7 +314,11 @@ private fun PersonSuspensionStatusBanner(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.padding(end = 8.dp)) {
                     Text(
-                        text = if (isSuspended) "Alarmas de ${person.name} pausadas" else "Pausar alarmas de ${person.name}",
+                        text = if (isSuspended) {
+                            stringResource(R.string.schedule_person_paused_title, person.name)
+                        } else {
+                            stringResource(R.string.schedule_person_pause_title, person.name)
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = if (isSuspended) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
@@ -297,7 +326,11 @@ private fun PersonSuspensionStatusBanner(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (isSuspended) "Se reactivarán automáticamente al vencer el plazo." else "Suspende todos sus recordatorios temporalmente.",
+                        text = if (isSuspended) {
+                            stringResource(R.string.schedule_person_paused_subtitle)
+                        } else {
+                            stringResource(R.string.schedule_person_pause_subtitle)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isSuspended) MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline,
                         maxLines = 1,
@@ -312,9 +345,9 @@ private fun PersonSuspensionStatusBanner(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.height(36.dp)
+                    modifier = Modifier.heightIn(min = 36.dp)
                 ) {
-                    Text("Reanudar", fontSize = 12.sp, maxLines = 1)
+                    Text(stringResource(R.string.schedule_person_resume), fontSize = 12.sp, maxLines = 1)
                 }
             } else {
                 Row(
@@ -325,17 +358,17 @@ private fun PersonSuspensionStatusBanner(
                         onClick = onSuspend6h,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.height(36.dp)
+                        modifier = Modifier.heightIn(min = 36.dp)
                     ) {
-                        Text("6h", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(stringResource(R.string.schedule_person_suspend_6h), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                     FilledTonalButton(
                         onClick = onSuspendToday,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.height(36.dp)
+                        modifier = Modifier.heightIn(min = 36.dp)
                     ) {
-                        Text("Hoy", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(stringResource(R.string.schedule_person_suspend_today), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
@@ -348,6 +381,7 @@ private fun PersonSuspensionStatusBanner(
 private fun HorarioReminderCard(
     groupWithMeds: MedicationGroupWithMedications,
     person: PersonEntity?,
+    today: LocalDate,
     defaultSnoozeMinutes: Int,
     onToggleActive: (Boolean) -> Unit,
     onConfirmToday: () -> Unit,
@@ -359,25 +393,27 @@ private fun HorarioReminderCard(
     onClickEdit: () -> Unit
 ) {
     val group = groupWithMeds.group
-    val today = remember { LocalDate.now() }
-    val isTakenToday = group.lastTakenDate == today
-    val isSkippedToday = group.lastSkippedDate == today
+    val isTakenToday = group.isTakenFor(today)
+    val isSkippedToday = group.isSkippedFor(today)
     val activeMedsToday = remember(groupWithMeds, today) { groupWithMeds.activeMedicationsForDate(today) }
     val isRestDay = groupWithMeds.medications.isNotEmpty() && activeMedsToday.isEmpty()
     val isSnoozed = group.snoozeUntilEpochMs != null && group.snoozeUntilEpochMs > System.currentTimeMillis()
     val crossRefMap = remember(groupWithMeds.crossRefs) { groupWithMeds.crossRefs.associateBy { it.medicationId } }
     val totalMeds = activeMedsToday.size
     val takenMedsCount = remember(crossRefMap, today, activeMedsToday) {
-        activeMedsToday.count { med -> crossRefMap[med.id]?.lastTakenDate == today }
+        activeMedsToday.count { med -> crossRefMap[med.id]?.lastTakenDate?.let { !it.isBefore(today) } == true }
     }
     val skippedMedsCount = remember(crossRefMap, today, activeMedsToday) {
-        activeMedsToday.count { med -> crossRefMap[med.id]?.lastSkippedDate == today }
+        activeMedsToday.count { med -> crossRefMap[med.id]?.lastSkippedDate?.let { !it.isBefore(today) } == true }
     }
     val isPartialToday = isTakenToday && totalMeds >= 2 && takenMedsCount in 1 until totalMeds
+    val context = LocalContext.current
     val snoozeFormatted = remember(group.snoozeUntilEpochMs) {
         group.snoozeUntilEpochMs?.let {
-            java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-                .format(DateTimeFormatter.ofPattern("hh:mm a"))
+            TimeFormat.format(
+                context,
+                java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+            )
         }
     }
 
@@ -385,8 +421,14 @@ private fun HorarioReminderCard(
 
     if (showSnoozeSheet) {
         SnoozeOptionsSheet(
-            title = "Posponer - ${group.name}",
+            title = stringResource(R.string.schedule_snooze_sheet_title, group.name),
             currentSnoozeFormatted = if (isSnoozed) snoozeFormatted else null,
+            // Same rule the ViewModel applies on tap. The card can't see whether the dose's
+            // notification is up, so a dose still ringing from before midnight previews from
+            // its upcoming time; every other case matches what gets scheduled.
+            previewTarget = { mins ->
+                AndroidAlarmScheduler.snoozeTarget(group, mins.toInt(), isDoseNotificationActive = false).toLocalTime()
+            },
             onDismissRequest = { showSnoozeSheet = false },
             onSnoozeSelected = { mins ->
                 onSnooze(mins.toInt())
@@ -401,7 +443,7 @@ private fun HorarioReminderCard(
     }
 
     val timeFormatted = remember(group.scheduledTime) {
-        group.scheduledTime.format(DateTimeFormatter.ofPattern("hh:mm a"))
+        TimeFormat.format(context, group.scheduledTime)
     }
 
     Card(
@@ -436,16 +478,18 @@ private fun HorarioReminderCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = person?.name ?: "Sin asignar",
+                        text = person?.name ?: stringResource(R.string.schedule_unassigned_person),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
+                val activeSwitchDescription = stringResource(R.string.schedule_active_switch_cd)
                 Switch(
                     checked = group.isActive,
-                    onCheckedChange = onToggleActive
+                    onCheckedChange = onToggleActive,
+                    modifier = Modifier.semantics { contentDescription = activeSwitchDescription }
                 )
             }
 
@@ -478,7 +522,7 @@ private fun HorarioReminderCard(
                     if (!group.ringtoneUriString.isNullOrBlank()) {
                         Icon(
                             imageVector = Icons.Outlined.MusicNote,
-                            contentDescription = "Tono Personalizado",
+                            contentDescription = stringResource(R.string.schedule_custom_tone_cd),
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -504,12 +548,12 @@ private fun HorarioReminderCard(
                         ) {
                             Text(
                                 text = when {
-                                    isPartialToday -> "✓ Parcial ($takenMedsCount/$totalMeds)"
-                                    isTakenToday -> "✓ Tomado hoy"
-                                    isSkippedToday -> "✕ Omitido hoy"
-                                    isSnoozed -> "⏳ Pospuesto ($snoozeFormatted)"
-                                    isRestDay -> "En descanso"
-                                    else -> "Pendiente"
+                                    isPartialToday -> stringResource(R.string.schedule_status_partial, takenMedsCount, totalMeds)
+                                    isTakenToday -> stringResource(R.string.schedule_status_taken_today)
+                                    isSkippedToday -> stringResource(R.string.schedule_status_skipped_today)
+                                    isSnoozed -> stringResource(R.string.schedule_status_snoozed, snoozeFormatted.orEmpty())
+                                    isRestDay -> stringResource(R.string.schedule_status_rest)
+                                    else -> stringResource(R.string.schedule_status_pending)
                                 },
                                 color = when {
                                     isPartialToday -> MaterialTheme.colorScheme.onTertiaryContainer
@@ -524,14 +568,20 @@ private fun HorarioReminderCard(
                             )
                             if (isSnoozed) {
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Cancelar posposición",
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                // 48dp touch area around a 13dp glyph
+                                Box(
+                                    contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(13.dp)
-                                        .clickable { onCancelSnooze() }
-                                )
+                                        .minimumInteractiveComponentSize()
+                                        .clickable(role = Role.Button) { onCancelSnooze() }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.schedule_cancel_snooze_cd),
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -551,8 +601,14 @@ private fun HorarioReminderCard(
                     activeMedsToday.forEach { med ->
                         val isMedTaken = crossRefMap[med.id]?.lastTakenDate == today
                         val isMedSkipped = crossRefMap[med.id]?.lastSkippedDate == today
+                        val medStateDescription = when {
+                            isMedTaken -> stringResource(R.string.schedule_med_state_taken)
+                            isMedSkipped -> stringResource(R.string.schedule_med_state_skipped)
+                            else -> stringResource(R.string.schedule_status_pending)
+                        }
                         SuggestionChip(
                             onClick = {},
+                            modifier = Modifier.semantics { stateDescription = medStateDescription },
                             label = { Text("${med.name}${med.dosage?.let { " ($it)" } ?: ""}") },
                             icon = {
                                 Icon(
@@ -575,13 +631,13 @@ private fun HorarioReminderCard(
                 }
             } else if (isRestDay) {
                 Text(
-                    text = "Día de descanso para los medicamentos de este horario",
+                    text = stringResource(R.string.schedule_rest_day_message),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
             } else {
                 Text(
-                    text = "No hay medicamentos en este horario (Toca para editar)",
+                    text = stringResource(R.string.schedule_no_meds_message),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -589,11 +645,12 @@ private fun HorarioReminderCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Action Buttons Strip with strict 40.dp height and aligned elements
+            // Action strip: min height grows with font scale; IntrinsicSize.Min keeps fillMaxHeight children equal
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp),
+                    .heightIn(min = 48.dp)
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -601,7 +658,7 @@ private fun HorarioReminderCard(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     IconButton(
                         onClick = onTestAlarm,
@@ -609,7 +666,7 @@ private fun HorarioReminderCard(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.NotificationsActive,
-                            contentDescription = "Probar Alarma",
+                            contentDescription = stringResource(R.string.schedule_test_alarm_cd),
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -647,7 +704,7 @@ private fun HorarioReminderCard(
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = "+${defaultSnoozeMinutes}m",
+                            text = stringResource(R.string.schedule_quick_snooze_label, defaultSnoozeMinutes),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -658,7 +715,7 @@ private fun HorarioReminderCard(
                     OutlinedButton(
                         onClick = { showSnoozeSheet = true },
                         modifier = Modifier
-                            .width(28.dp)
+                            .width(48.dp)
                             .fillMaxHeight(),
                         shape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 10.dp, bottomEnd = 10.dp),
                         contentPadding = PaddingValues(0.dp),
@@ -673,7 +730,7 @@ private fun HorarioReminderCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ArrowDropDown,
-                            contentDescription = "Opciones de posposición",
+                            contentDescription = stringResource(R.string.schedule_snooze_options_cd),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -695,12 +752,12 @@ private fun HorarioReminderCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Reactivar alarma",
+                            contentDescription = stringResource(R.string.schedule_reactivate_cd),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Reactivar",
+                            text = stringResource(R.string.schedule_reactivate),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             maxLines = 1,
@@ -722,12 +779,12 @@ private fun HorarioReminderCard(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Undo,
-                            contentDescription = "Deshacer toma",
+                            contentDescription = stringResource(R.string.schedule_undo_intake_cd),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Deshacer",
+                            text = stringResource(R.string.schedule_undo),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             maxLines = 1,
@@ -754,7 +811,7 @@ private fun HorarioReminderCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Marcar tomado",
+                            text = stringResource(R.string.schedule_mark_taken),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             maxLines = 1,
@@ -768,7 +825,7 @@ private fun HorarioReminderCard(
 }
 
 @Composable
-private fun PermissionWarningBanner(onActionClick: () -> Unit) {
+private fun PermissionWarningBanner(title: String, message: String, onActionClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -790,19 +847,19 @@ private fun PermissionWarningBanner(onActionClick: () -> Unit) {
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Permiso de Alarma Exacta",
+                    text = title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 Text(
-                    text = "Activa 'Alarmas y recordatorios' para sonar a la hora precisa.",
+                    text = message,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
             }
             TextButton(onClick = onActionClick) {
-                Text("ACTIVAR", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.schedule_permission_activate), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -811,6 +868,8 @@ private fun PermissionWarningBanner(onActionClick: () -> Unit) {
 @Composable
 private fun EmptyHorariosPlaceholder(
     hasPersons: Boolean,
+    // Set when a person filter hides everyone else's schedules: "you have none" would be false.
+    filteredPersonName: String?,
     onAddPerson: () -> Unit,
     onAddGroup: () -> Unit,
     modifier: Modifier = Modifier
@@ -832,16 +891,20 @@ private fun EmptyHorariosPlaceholder(
                 tint = MaterialTheme.colorScheme.outlineVariant
             )
             Text(
-                text = "No tienes horarios configurados",
+                text = if (filteredPersonName != null) {
+                    stringResource(R.string.schedule_empty_person_title, filteredPersonName)
+                } else {
+                    stringResource(R.string.schedule_empty_title)
+                },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = if (!hasPersons) {
-                    "Primero crea un perfil de persona para comenzar a organizar los medicamentos."
+                    stringResource(R.string.schedule_empty_no_persons_hint)
                 } else {
-                    "Toca el botón '+' para agregar el primer recordatorio con hora y medicamentos."
+                    stringResource(R.string.schedule_empty_add_hint)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.outline
@@ -853,13 +916,13 @@ private fun EmptyHorariosPlaceholder(
                 Button(onClick = onAddPerson, shape = RoundedCornerShape(10.dp)) {
                     Icon(Icons.Default.PersonAdd, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Crear Primera Persona")
+                    Text(stringResource(R.string.schedule_create_first_person))
                 }
             } else {
                 Button(onClick = onAddGroup, shape = RoundedCornerShape(10.dp)) {
                     Icon(Icons.Default.AlarmAdd, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Crear Primer Horario")
+                    Text(stringResource(R.string.schedule_create_first_schedule))
                 }
             }
         }

@@ -105,7 +105,13 @@ data class MedicationGroupEntity(
     val snoozeUntilEpochMs: Long? = null,
     @ColumnInfo(name = "advance_notice_minutes", defaultValue = "15")
     val advanceNoticeMinutes: Int = 15 // 0 = disabled, 15 = 15m before, 30 = 30m before
-)
+) {
+    // "On or after", not "equal": an early intake from a pre-alarm before midnight stores the
+    // next day, and every layer (card, widgets, receiver, scheduler) must read it the same way.
+    fun isTakenFor(date: LocalDate): Boolean = lastTakenDate?.let { !it.isBefore(date) } == true
+    fun isSkippedFor(date: LocalDate): Boolean = lastSkippedDate?.let { !it.isBefore(date) } == true
+    fun isResolvedFor(date: LocalDate): Boolean = isTakenFor(date) || isSkippedFor(date)
+}
 
 /**
  * Many-to-many cross-reference table between MedicationGroup and Medication.

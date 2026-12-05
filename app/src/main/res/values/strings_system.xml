@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common fallbacks -->
+    <string name="common_default_person_name">Usuario</string>
+    <string name="common_default_medication_name">Medicamento</string>
+
+    <!-- Snackbar messages -->
+    <string name="msg_duration_rest_of_day">el resto del día</string>
+    <string name="msg_duration_hours">%1$dh</string>
+    <string name="msg_alarms_paused_for">Alarmas pausadas por %1$s</string>
+    <string name="msg_alarms_resumed">Alarmas reanudadas</string>
+    <string name="msg_person_name_empty">El nombre no puede estar vacío</string>
+    <string name="msg_person_saved">Perfil guardado: %1$s</string>
+    <string name="msg_person_deleted">Perfil eliminado: %1$s</string>
+    <string name="msg_medication_name_required">El nombre del medicamento es requerido</string>
+    <string name="msg_medication_saved">Medicamento guardado: %1$s</string>
+    <string name="msg_medication_deleted">Medicamento eliminado: %1$s</string>
+    <string name="msg_group_name_required">Por favor ingresa un nombre para el horario</string>
+    <string name="msg_group_person_required">Debes asignar este horario a una persona</string>
+    <string name="msg_group_scheduled">Horario programado: %1$s</string>
+    <string name="msg_group_deleted">Horario eliminado</string>
+    <string name="msg_alarm_activated">Alarma activada</string>
+    <string name="msg_alarm_paused">Alarma pausada</string>
+    <string name="msg_intake_confirmed_today">¡Toma confirmada para hoy!</string>
+    <string name="msg_undo">Deshacer</string>
+    <string name="msg_intake_unmarked_today">Toma desmarcada para hoy</string>
+    <string name="msg_alarm_reactivated_today">Alarma reactivada para hoy</string>
+    <string name="msg_snoozed_until">Pospuesto para las %1$s</string>
+    <string name="msg_snoozed_until_cumulative">Pospuesto para las %1$s (+%2$d min adicionales)</string>
+    <string name="msg_snooze_cancelled">Posposición cancelada. Horario restablecido.</string>
+    <string name="msg_test_alarm_activated">🔔 Alarma de prueba activada</string>
+    <string name="msg_backup_exported">✅ Respaldo exportado exitosamente</string>
+    <string name="msg_backup_export_failed">❌ No se pudo exportar el respaldo. Revisa que el archivo elegido se pueda escribir.</string>
+    <string name="msg_backup_restored">✅ Respaldo restaurado exitosamente</string>
+    <string name="msg_backup_restore_failed">❌ No se pudo restaurar el respaldo. Revisa que sea un archivo de respaldo de esta app.</string>
+
+    <!-- Notification channels -->
+    <string name="notif_channel_default_name">Recordatorios de Medicamentos</string>
+    <string name="notif_channel_custom_name">Recordatorios Personalizados</string>
+    <string name="notif_channel_description">Alarmas de recordatorio de tomas médicas</string>
+    <string name="notif_channel_pre_alarm_name">Avisos Previos Silenciosos</string>
+    <string name="notif_channel_pre_alarm_description">Notificaciones anticipadas sin sonido antes de que suene la alarma</string>
+
+    <!-- Dose notification -->
+    <string name="notif_no_medications_assigned">Sin medicamentos asignados</string>
+    <string name="notif_medication_with_dosage">%1$s (%2$s)</string>
+    <string name="notif_dose_pending_title">⏰ Dosis pendiente: %1$s</string>
+    <string name="notif_dose_time_title">⏰ Hora de tomar: %1$s</string>
+    <string name="notif_dose_text">Para %1$s: %2$s</string>
+    <string name="notif_dose_big_text">Para %1$s:\n%2$s\n\nHora programada: %3$s</string>
+    <string name="notif_action_taken">✅ Tomado</string>
+    <string name="notif_action_snooze_minutes">⏳ %1$d min</string>
+    <string name="notif_action_snooze_1h">🕒 1 hora</string>
+
+    <!-- Pre-alarm notification -->
+    <string name="notif_pre_alarm_title">🔔 Próxima toma en %1$d min: %2$s</string>
+    <string name="notif_pre_alarm_text">Para %1$s: %2$s (%3$s)</string>
+    <string name="notif_pre_alarm_big_text">Para %1$s:\n%2$s\n\nHora programada: %3$s\n¿Ya lo tomaste, o quieres omitir la toma de hoy?</string>
+    <string name="notif_action_mark_taken">✅ Marcar tomado</string>
+    <string name="notif_action_skip_today">❌ Omitir hoy</string>
+    <string name="notif_action_silence">Silenciar</string>
+
+    <!-- Intake confirmed receipt -->
+    <string name="notif_intake_recorded_title">✅ Toma registrada: %1$s</string>
+    <string name="notif_intake_recorded_text">¿Te equivocaste? Toca Deshacer.</string>
+    <string name="notif_action_undo">↩ Deshacer</string>
+</resources>

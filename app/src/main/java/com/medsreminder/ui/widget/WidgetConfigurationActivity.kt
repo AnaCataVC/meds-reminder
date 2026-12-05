@@ -25,12 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.lifecycle.lifecycleScope
+import com.medsreminder.R
 import com.medsreminder.core.widget.WidgetUpdater
 import com.medsreminder.data.local.dao.PersonDao
 import com.medsreminder.data.local.entity.PersonEntity
@@ -38,7 +40,6 @@ import com.medsreminder.ui.theme.MedsReminderTheme
 import com.medsreminder.ui.theme.PrimaryBlue
 import com.medsreminder.ui.widget.receiver.DailyScheduleWidgetReceiver
 import com.medsreminder.ui.widget.receiver.NextDoseWidgetReceiver
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -53,6 +54,10 @@ open class WidgetConfigurationActivity : ComponentActivity() {
     protected var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     open val targetReceiverClass: Class<*>? = null
+
+    private companion object {
+        const val TAG = "WidgetConfiguration"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,13 +117,14 @@ open class WidgetConfigurationActivity : ComponentActivity() {
                     }
 
                     // 4. Update the exact matching widget class safely
+                    // Unknown provider: update nothing. Rendering both layouts into one glanceId
+                    // would cross-pollute the widget (AGENTS.md rule 9).
                     if (providerClassName.contains("NextDose")) {
                         runCatching { NextDoseWidget().update(applicationContext, glanceId) }
                     } else if (providerClassName.contains("DailySchedule")) {
                         runCatching { DailyScheduleWidget().update(applicationContext, glanceId) }
                     } else {
-                        runCatching { NextDoseWidget().update(applicationContext, glanceId) }
-                        runCatching { DailyScheduleWidget().update(applicationContext, glanceId) }
+                        Log.w(TAG, "Unknown widget provider '$providerClassName' for appWidgetId=$appWidgetId")
                     }
                 }
 
@@ -158,7 +164,7 @@ open class WidgetConfigurationActivity : ComponentActivity() {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Configurar Widget") },
+                    title = { Text(stringResource(R.string.widget_ui_config_title)) },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
@@ -172,13 +178,13 @@ open class WidgetConfigurationActivity : ComponentActivity() {
                     .padding(16.dp)
             ) {
                 Text(
-                    text = "¿Qué perfil deseas mostrar en este widget?",
+                    text = stringResource(R.string.widget_ui_config_question),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Puedes tener múltiples widgets en tu inicio configurados para distintas personas.",
+                    text = stringResource(R.string.widget_ui_config_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -215,12 +221,12 @@ open class WidgetConfigurationActivity : ComponentActivity() {
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Column {
                                     Text(
-                                        text = "Todos los perfiles",
+                                        text = stringResource(R.string.widget_ui_config_all_profiles),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "Muestra los recordatorios de toda la familia",
+                                        text = stringResource(R.string.widget_ui_config_all_profiles_desc),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -264,7 +270,7 @@ open class WidgetConfigurationActivity : ComponentActivity() {
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "Solo medicamentos de ${person.name}",
+                                        text = stringResource(R.string.widget_ui_config_only_person, person.name),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -280,7 +286,7 @@ open class WidgetConfigurationActivity : ComponentActivity() {
                     onClick = onCancel,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.widget_ui_config_cancel))
                 }
             }
         }

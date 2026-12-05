@@ -1,6 +1,8 @@
 package com.medsreminder.ui.dialogs
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,8 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import com.medsreminder.R
+import com.medsreminder.utils.TimeFormat
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 /**
  * Modal bottom sheet allowing the user to select quick snooze durations,
@@ -26,13 +31,16 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SnoozeOptionsSheet(
-    title: String = "Posponer Recordatorio",
+    title: String = stringResource(R.string.forms_snooze_default_title),
     currentSnoozeFormatted: String? = null,
+    /** Time each option would ring at; must apply the same rule as the handler of [onSnoozeSelected]. */
+    previewTarget: (minutes: Long) -> LocalTime = { LocalTime.now().plusMinutes(it) },
     onDismissRequest: () -> Unit,
     onSnoozeSelected: (minutes: Long) -> Unit,
     onCancelSnooze: (() -> Unit)? = null
 ) {
     var showCustomDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -41,6 +49,8 @@ fun SnoozeOptionsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // Six options plus header don't fit a short screen (Z Flip cover screen).
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp)
         ) {
@@ -53,9 +63,9 @@ fun SnoozeOptionsSheet(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = if (currentSnoozeFormatted != null) {
-                    "Actualmente pospuesto hasta las $currentSnoozeFormatted. Elige cuándo reprogramar:"
+                    stringResource(R.string.forms_snooze_currently_snoozed, currentSnoozeFormatted)
                 } else {
-                    "Elige cuándo quieres que vuelva a sonar hoy:"
+                    stringResource(R.string.forms_snooze_choose_time)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -64,17 +74,17 @@ fun SnoozeOptionsSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             val options = listOf(
-                5L to "5 minutos",
-                10L to "10 minutos",
-                15L to "15 minutos",
-                30L to "30 minutos",
-                60L to "1 hora",
-                120L to "2 horas"
+                5L to stringResource(R.string.forms_snooze_option_5_min),
+                10L to stringResource(R.string.forms_snooze_option_10_min),
+                15L to stringResource(R.string.forms_snooze_option_15_min),
+                30L to stringResource(R.string.forms_snooze_option_30_min),
+                60L to stringResource(R.string.forms_snooze_option_1_hour),
+                120L to stringResource(R.string.forms_snooze_option_2_hours)
             )
 
             options.forEach { (mins, label) ->
                 val timeFormatted = remember(mins) {
-                    LocalTime.now().plusMinutes(mins).format(DateTimeFormatter.ofPattern("hh:mm a"))
+                    TimeFormat.format(context, previewTarget(mins))
                 }
                 Surface(
                     modifier = Modifier
@@ -128,7 +138,7 @@ fun SnoozeOptionsSheet(
             ) {
                 Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Tiempo personalizado...")
+                Text(stringResource(R.string.forms_snooze_custom_time))
             }
 
             if (onCancelSnooze != null && currentSnoozeFormatted != null) {
@@ -149,7 +159,7 @@ fun SnoozeOptionsSheet(
                 ) {
                     Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Restablecer horario original")
+                    Text(stringResource(R.string.forms_snooze_reset_original))
                 }
             }
         }
@@ -157,43 +167,48 @@ fun SnoozeOptionsSheet(
 
     if (showCustomDialog) {
         var customMinutesText by remember { mutableStateOf("45") }
+        val customMinutes = customMinutesText.toLongOrNull()?.takeIf { it > 0 }
         AlertDialog(
             onDismissRequest = { showCustomDialog = false },
-            title = { Text("Posponer Alarma") },
+            title = { Text(stringResource(R.string.forms_snooze_dialog_title)) },
             text = {
                 Column {
                     Text(
-                        "Ingresa los minutos a posponer a partir de ahora:",
+                        stringResource(R.string.forms_snooze_dialog_prompt),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = customMinutesText,
-                        onValueChange = { customMinutesText = it.filter { char -> char.isDigit() } },
+                        onValueChange = { customMinutesText = it.filter { char -> char.isDigit() }.take(4) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Minutos") },
+                        label = { Text(stringResource(R.string.forms_snooze_dialog_minutes_label)) },
+                        isError = customMinutes == null,
+                        supportingText = if (customMinutes == null) {
+                            { Text(stringResource(R.string.forms_snooze_dialog_invalid)) }
+                        } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
             },
             confirmButton = {
                 TextButton(
+                    // Blank or 0 must not silently turn into some other duration.
+                    enabled = customMinutes != null,
                     onClick = {
-                        val mins = customMinutesText.toLongOrNull() ?: 15L
-                        if (mins > 0) {
-                            showCustomDialog = false
-                            onDismissRequest()
-                            onSnoozeSelected(mins)
-                        }
+                        val mins = customMinutes ?: return@TextButton
+                        showCustomDialog = false
+                        onDismissRequest()
+                        onSnoozeSelected(mins)
                     }
                 ) {
-                    Text("Posponer")
+                    Text(stringResource(R.string.forms_snooze_dialog_confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCustomDialog = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.forms_action_cancel))
                 }
             }
         )

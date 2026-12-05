@@ -23,7 +23,9 @@ data class AlarmUiState(
     val groupWithMeds: MedicationGroupWithMedications? = null,
     val person: PersonEntity? = null,
     val isIndividualConfirmationEnabled: Boolean = false,
-    val isFinished: Boolean = false
+    val isFinished: Boolean = false,
+    /** Doses that rang while this one was on screen, shown one after another once it is answered. */
+    val queuedAlarmCount: Int = 0
 )
 
 /**
@@ -43,26 +45,60 @@ class AlarmViewModel(
 
     private var currentGroupId: Long = -1L
     private var isResolving = false
+    private val queuedGroupIds = ArrayDeque<Long>()
 
+    /**
+     * Shows [groupId], or queues it when another dose is already on screen: replacing the shown
+     * dose would leave it answered only through a notification that may already be silent.
+     */
     fun loadAlarm(groupId: Long) {
         if (groupId == -1L) {
-            _uiState.update { it.copy(isLoading = false, isFinished = true) }
+            if (currentGroupId == -1L) _uiState.update { it.copy(isLoading = false, isFinished = true) }
             return
         }
+        if (groupId == currentGroupId) return
+        if (currentGroupId != -1L) {
+            if (groupId !in queuedGroupIds) queuedGroupIds.addLast(groupId)
+            _uiState.update { it.copy(queuedAlarmCount = queuedGroupIds.size) }
+            return
+        }
+        show(groupId)
+    }
+
+    private fun show(groupId: Long) {
         currentGroupId = groupId
+        _uiState.update { it.copy(isLoading = true, queuedAlarmCount = queuedGroupIds.size) }
         viewModelScope.launch {
             val group = groupDao.getGroupById(groupId)
-            val person = group?.let { personDao.getPersonById(it.group.personId).firstOrNull() }
+            if (group == null) {
+                advance()
+                return@launch
+            }
+            val person = personDao.getPersonById(group.group.personId).firstOrNull()
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     groupWithMeds = group,
                     person = person,
                     isIndividualConfirmationEnabled = alarmSettings.isIndividualMedicationConfirmationEnabled,
-                    isFinished = group == null
+                    queuedAlarmCount = queuedGroupIds.size
                 )
             }
         }
+    }
+
+    // Next queued dose still waiting for an answer (one answered from its notification meanwhile
+    // has no notification left), or close the screen.
+    private fun advance() {
+        currentGroupId = -1L
+        while (queuedGroupIds.isNotEmpty()) {
+            val next = queuedGroupIds.removeFirst()
+            if (notificationHelper.isDoseNotificationActive(next)) {
+                show(next)
+                return
+            }
+        }
+        _uiState.update { it.copy(isLoading = false, isFinished = true) }
     }
 
     fun confirmTaken() = resolve { groupId ->
@@ -79,10 +115,8 @@ class AlarmViewModel(
     }
 
     fun snooze(minutes: Long) = resolve { groupId ->
-        scheduleRepository.snoozeSchedule(groupId, System.currentTimeMillis() + (minutes * 60 * 1000L))
+        scheduleRepository.snoozeBy(groupId, minutes.toInt(), answeringRingingDose = true)
     }
-
-    fun snooze10Min() = snooze(10L)
 
     fun cancelToday() = resolve { groupId ->
         scheduleRepository.skipSchedule(groupId, currentDoseDate())
@@ -105,7 +139,7 @@ class AlarmViewModel(
         viewModelScope.launch {
             try {
                 action(groupId)
-                _uiState.update { it.copy(isFinished = true) }
+                advance()
             } finally {
                 isResolving = false
             }

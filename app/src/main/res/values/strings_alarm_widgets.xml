@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings screen -->
+    <string name="settings_ring_until_answered">Hasta responder</string>
+    <string name="settings_option_one_minute">1 minuto</string>
+    <string name="settings_option_minutes">%1$d minutos</string>
+    <string name="settings_option_minutes_default">%1$d minutos (predeterminado)</string>
+    <string name="settings_ring_timeout_title">Duración del sonido</string>
+    <string name="settings_ring_timeout_dialog_text">Pasado este tiempo, la alarma sonora se detendrá y quedará un recordatorio silencioso en tus notificaciones.</string>
+    <string name="settings_close">Cerrar</string>
+    <string name="settings_snooze_interval_title">Intervalo de posposición</string>
+    <string name="settings_snooze_interval_dialog_text">Tiempo que se sumará a la alarma cada vez que toques el botón de posponer en tus recordatorios.</string>
+    <string name="settings_top_bar_title">Ajustes</string>
+    <string name="settings_section_reliability">Confiabilidad del Sistema y Alarmas</string>
+    <string name="settings_exact_alarm_title">Permiso de Alarma Exacta</string>
+    <string name="settings_exact_alarm_granted">Concedido (Máxima precisión activa)</string>
+    <string name="settings_exact_alarm_restricted">Restringido (Toca para activar)</string>
+    <string name="settings_ring_timeout_subtitle">%1$s. Luego queda un aviso silencioso de dosis pendiente</string>
+    <string name="settings_snooze_interval_subtitle">%1$d min por toque (acumulable en cada pulsación)</string>
+    <string name="settings_full_screen_title">Alarma a pantalla completa</string>
+    <string name="settings_full_screen_subtitle">Desactivada: la alarma no aparecerá sobre la pantalla bloqueada (Toca para activar)</string>
+    <string name="settings_battery_title">Optimización de Batería (OEM)</string>
+    <string name="settings_battery_subtitle">Guía para Xiaomi, Samsung, Huawei y otros</string>
+    <string name="settings_notifications_title">Ajustes de Notificaciones</string>
+    <string name="settings_notifications_enabled">Activas. Configurar sonido y vibración del sistema</string>
+    <string name="settings_notifications_disabled">Desactivadas: las alarmas no sonarán (Toca para activar)</string>
+    <string name="settings_section_experience">Experiencia y Modos de Alarma</string>
+    <string name="settings_individual_confirmation_title">Confirmación individual por medicamento</string>
+    <string name="settings_individual_confirmation_subtitle">Muestra casillas en la pantalla de alarma para marcar qué medicamentos tomaste y cuáles omitiste.</string>
+    <string name="settings_section_backup">Copia de Seguridad (100% Local)</string>
+    <string name="settings_export_title">Exportar Respaldo (.json)</string>
+    <string name="settings_export_subtitle">Guarda tus personas, medicamentos y horarios en tu dispositivo o Google Drive</string>
+    <string name="settings_import_title">Restaurar Respaldo (.json)</string>
+    <string name="settings_import_subtitle">Carga un archivo de respaldo previo y reprograma todas las alarmas</string>
+    <string name="settings_section_info">Información</string>
+    <string name="settings_app_version">Meds Reminder v%1$s</string>
+    <string name="settings_app_description">Aplicación 100% nativa y offline-first. Tus datos médicos nunca salen de este dispositivo.</string>
+    <string name="settings_ring_label_until_answered">Suena hasta que se responda</string>
+    <string name="settings_ring_label_minutes">Suena %1$d min</string>
+
+    <!-- Alarm screen -->
+    <string name="alarm_content_description">Alarma</string>
+    <string name="alarm_snoozed_toast">Alarma pospuesta para las %1$s</string>
+    <string name="alarm_default_person_name">Usuario</string>
+    <string name="alarm_partial_toast">%1$d de %2$d tomados. Restantes omitidos.</string>
+    <string name="alarm_for_person">Para: %1$s</string>
+    <string name="alarm_select_taken_header">Marca los medicamentos tomados:</string>
+    <string name="alarm_meds_to_take_header">Medicamentos a tomar:</string>
+    <string name="alarm_taken_fraction">%1$d/%2$d</string>
+    <string name="alarm_no_meds">Sin medicamentos especificados</string>
+    <string name="alarm_queued_one">Después: 1 alarma más esperando respuesta</string>
+    <string name="alarm_queued_many">Después: %1$d alarmas más esperando respuesta</string>
+    <string name="alarm_unmarked_skipped_note">Los medicamentos no marcados se registrarán como omitidos por hoy.</string>
+    <string name="alarm_confirm_taken_button">¡TOMADO! (Confirmar)</string>
+    <string name="alarm_skip_all_button">Omitir todo hoy</string>
+    <string name="alarm_confirm_partial_button">Confirmar tomas (%1$d/%2$d)</string>
+    <string name="alarm_snooze_button">Posponer...</string>
+    <string name="alarm_skip_today_button">Omitir hoy</string>
+    <string name="alarm_skip_dialog_title">¿Omitir la dosis de hoy?</string>
+    <string name="alarm_skip_dialog_text">La alarma no volverá a sonar hoy y la dosis quedará registrada como omitida.</string>
+    <string name="alarm_skipped_toast">Dosis omitida por hoy</string>
+    <string name="alarm_skip_confirm">Omitir</string>
+    <string name="alarm_skip_back">Volver</string>
+
+    <!-- Widgets (Glance, configuration, callbacks) -->
+    <string name="widget_ui_daily_title_person">Tomas de %1$s</string>
+    <string name="widget_ui_daily_title_today">Tomas de Hoy</string>
+    <string name="widget_ui_progress_fraction">%1$d/%2$d</string>
+    <string name="widget_ui_daily_empty_person">Sin horarios para %1$s hoy</string>
+    <string name="widget_ui_daily_empty">Sin horarios programados para hoy</string>
+    <string name="widget_ui_status_skipped">✕ Omitido</string>
+    <string name="widget_ui_status_partial">✓ Parcial (%1$d/%2$d)</string>
+    <string name="widget_ui_status_done">✓ Listo</string>
+    <string name="widget_ui_mark_taken">✓ Marcar tomado</string>
+    <string name="widget_ui_header_person">Meds • %1$s</string>
+    <string name="widget_ui_header_default">Meds Reminder</string>
+    <string name="widget_ui_snoozed_tag">⏱ Pospuesto</string>
+    <string name="widget_ui_dose_label_with_person">%1$s (%2$s)</string>
+    <string name="widget_ui_snooze_button">⏱ %1$dm</string>
+    <string name="widget_ui_all_done_title">¡Todo al día por hoy!</string>
+    <string name="widget_ui_no_pending_person">Sin tomas pendientes para %1$s</string>
+    <string name="widget_ui_no_pending">No hay recordatorios pendientes</string>
+
+    <string name="widget_ui_config_title">Configurar Widget</string>
+    <string name="widget_ui_config_question">¿Qué perfil deseas mostrar en este widget?</string>
+    <string name="widget_ui_config_hint">Puedes tener múltiples widgets en tu inicio configurados para distintas personas.</string>
+    <string name="widget_ui_config_all_profiles">Todos los perfiles</string>
+    <string name="widget_ui_config_all_profiles_desc">Muestra los recordatorios de toda la familia</string>
+    <string name="widget_ui_config_only_person">Solo medicamentos de %1$s</string>
+    <string name="widget_ui_config_cancel">Cancelar</string>
+
+    <string name="widget_ui_default_group_name">Medicamento</string>
+    <string name="widget_ui_default_reminder_name">Recordatorio</string>
+    <string name="widget_ui_toast_confirmed">✅ Toma confirmada: %1$s</string>
+    <string name="widget_ui_toast_confirm_failed">❌ No se pudo registrar la toma. Abre la app e inténtalo de nuevo.</string>
+    <string name="widget_ui_toast_snoozed">⏳ Pospuesto para las %1$s: %2$s</string>
+    <string name="widget_ui_toast_snooze_failed">❌ No se pudo posponer. Abre la app e inténtalo de nuevo.</string>
+
+    <!-- Widget preview layouts (sample data) -->
+    <string name="widget_ui_preview_daily_title">Agenda de Hoy</string>
+    <string name="widget_ui_preview_daily_filter">Todos</string>
+    <string name="widget_ui_preview_time_morning">08:00 AM</string>
+    <string name="widget_ui_preview_breakfast">Desayuno (Mamá)</string>
+    <string name="widget_ui_preview_breakfast_meds">Losartán 50mg, Omeprazol</string>
+    <string name="widget_ui_preview_done">✓ Tomado</string>
+    <string name="widget_ui_preview_time_afternoon">01:30 PM</string>
+    <string name="widget_ui_preview_lunch">Almuerzo (Papá)</string>
+    <string name="widget_ui_preview_lunch_meds">Metformina 850mg</string>
+    <string name="widget_ui_preview_pending">Pendiente</string>
+    <string name="widget_ui_preview_time_night">09:00 PM</string>
+    <string name="widget_ui_preview_night">Noche (Mamá)</string>
+    <string name="widget_ui_preview_night_meds">Atorvastatina 20mg</string>
+    <string name="widget_ui_preview_app_name">Meds Reminder</string>
+    <string name="widget_ui_preview_next_time">08:30 AM</string>
+    <string name="widget_ui_preview_next_meds">Losartán 50mg, Omeprazol 20mg</string>
+    <string name="widget_ui_preview_snooze">⏱ 15m</string>
+</resources>

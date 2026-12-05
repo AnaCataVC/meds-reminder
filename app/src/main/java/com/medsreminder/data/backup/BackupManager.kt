@@ -175,8 +175,20 @@ class BackupManager(
 
                 // Insert Groups and cross references
                 for (gDto in envelope.payload.medicationGroups) {
+                    // The backup carries no day state; restoring over an existing group must not
+                    // forget that today's dose was already taken, skipped or snoozed, or it rings again.
+                    val existing = groupDao.getGroupById(gDto.id)?.group
+                    val restored = gDto.toEntity().let { entity ->
+                        existing?.let {
+                            entity.copy(
+                                lastTakenDate = it.lastTakenDate,
+                                lastSkippedDate = it.lastSkippedDate,
+                                snoozeUntilEpochMs = it.snoozeUntilEpochMs
+                            )
+                        } ?: entity
+                    }
                     groupDao.saveGroupWithMedicationIds(
-                        group = gDto.toEntity(),
+                        group = restored,
                         medicationIds = gDto.medicationIds
                     )
                 }

@@ -2,6 +2,7 @@ package com.medsreminder.ui.main
 
 import android.content.Context
 import app.cash.turbine.test
+import com.medsreminder.R
 import com.medsreminder.core.alarm.AlarmSettings
 import com.medsreminder.core.alarm.AndroidAlarmScheduler
 import com.medsreminder.core.notification.NotificationHelper
@@ -96,31 +97,92 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `confirm intake intent delegates to scheduleRepository`() = runTest {
-        val today = LocalDate.now()
+    fun `confirm intake intent lets the repository resolve the dose date`() = runTest {
         viewModel.onIntent(MainUiIntent.ConfirmIntakeToday(groupId = 42L))
         testDispatcher.scheduler.advanceUntilIdle()
 
-        coVerify { mockScheduleRepository.confirmIntake(42L, today) }
+        coVerify { mockScheduleRepository.confirmManualIntake(42L) }
+        coVerify(exactly = 0) { mockScheduleRepository.confirmIntake(any(), any(), any()) }
     }
 
     @Test
-    fun `snooze intent delegates to scheduleRepository with calculated future epoch based on scheduled time`() = runTest {
-        val futureTime = LocalTime.of(23, 0)
-        val group = MedicationGroupEntity(id = 42L, personId = 1L, name = "Noche", scheduledTime = futureTime)
-        coEvery { mockGroupDao.getGroupById(42L) } returns MedicationGroupWithMedications(group, emptyList())
+    fun `saveGroup on edit keeps a paused schedule paused`() = runTest {
+        val stored = MedicationGroupEntity(
+            id = 7, personId = 1, name = "Noche", scheduledTime = LocalTime.of(22, 0), isActive = false
+        )
+        coEvery { mockGroupDao.getGroupById(7L) } returns MedicationGroupWithMedications(stored, emptyList())
+        coEvery { mockGroupDao.saveGroupWithMedicationIds(any(), any()) } returns 7L
 
-        val expectedTarget = futureTime.atDate(LocalDate.now()).plusMinutes(10)
-            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-        viewModel.onIntent(MainUiIntent.SnoozeGroup(groupId = 42L, minutes = 10))
+        viewModel.onIntent(
+            MainUiIntent.SaveGroup(
+                groupId = 7, personId = 1, name = "Noche renombrada", scheduledTime = LocalTime.of(22, 0),
+                ringtoneUriString = null, medicationIds = emptyList()
+            )
+        )
         testDispatcher.scheduler.advanceUntilIdle()
 
-        coVerify {
-            mockScheduleRepository.snoozeSchedule(
-                eq(42L),
-                eq(expectedTarget)
+        coVerify { mockGroupDao.saveGroupWithMedicationIds(match { !it.isActive }, any()) }
+    }
+
+    @Test
+    fun `saveGroup creates new schedules active`() = runTest {
+        coEvery { mockGroupDao.saveGroupWithMedicationIds(any(), any()) } returns 8L
+
+        viewModel.onIntent(
+            MainUiIntent.SaveGroup(
+                groupId = 0, personId = 1, name = "Mañana", scheduledTime = LocalTime.of(8, 0),
+                ringtoneUriString = null, medicationIds = emptyList()
             )
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify { mockGroupDao.saveGroupWithMedicationIds(match { it.isActive }, any()) }
+    }
+
+    @Test
+    fun `deleteGroup dismisses a ringing notification and its ring timeout`() = runTest {
+        val group = MedicationGroupEntity(id = 5, personId = 1, name = "Noche", scheduledTime = LocalTime.of(22, 0))
+        coEvery { mockGroupDao.getGroupById(5L) } returns MedicationGroupWithMedications(group, emptyList())
+
+        viewModel.onIntent(MainUiIntent.DeleteGroup(5L))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify { mockAlarmScheduler.cancel(group) }
+        coVerify { mockAlarmScheduler.cancelRingTimeout(5L) }
+        coVerify { mockNotificationHelper.cancelAllForGroup(5L) }
+    }
+
+    @Test
+    fun `pausing a group dismisses a ringing notification and its ring timeout`() = runTest {
+        val group = MedicationGroupEntity(id = 6, personId = 1, name = "Tarde", scheduledTime = LocalTime.of(16, 0))
+        coEvery { mockGroupDao.getGroupById(6L) } returns MedicationGroupWithMedications(group, emptyList())
+
+        viewModel.onIntent(MainUiIntent.ToggleGroupActive(6L, isActive = false))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify { mockAlarmScheduler.cancelRingTimeout(6L) }
+        coVerify { mockNotificationHelper.cancelAllForGroup(6L) }
+    }
+
+    @Test
+    fun `snooze intent delegates the target calculation to scheduleRepository`() = runTest {
+        val group = MedicationGroupEntity(id = 42L, personId = 1L, name = "Noche", scheduledTime = LocalTime.of(23, 0))
+        coEvery { mockGroupDao.getGroupById(42L) } returns MedicationGroupWithMedications(group, emptyList())
+        coEvery { mockScheduleRepository.snoozeBy(42L, 10, any(), any()) } returns LocalDate.now().atTime(23, 10)
+        // The snackbar formats the time with the phone's 12/24 h setting, an Android API absent on the JVM.
+        io.mockk.mockkStatic(android.text.format.DateFormat::class)
+        every { android.text.format.DateFormat.is24HourFormat(any()) } returns true
+        // Resource lookups return "" on a mocked Context, so the template is stubbed for the formatted time.
+        every { mockContext.getString(R.string.msg_snoozed_until, "23:10") } returns "Pospuesto para las 23:10"
+
+        viewModel.sideEffects.test {
+            viewModel.onIntent(MainUiIntent.SnoozeGroup(groupId = 42L, minutes = 10))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            coVerify(exactly = 1) { mockScheduleRepository.snoozeBy(42L, 10, null, false) }
+            coVerify(exactly = 0) { mockScheduleRepository.snoozeSchedule(any(), any(), any()) }
+            val effect = awaitItem() as MainSideEffect.ShowSnackbar
+            assertTrue(effect.message.startsWith("Pospuesto para las 23:10"))
         }
     }
 
@@ -242,38 +304,6 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `snooze intent accumulates over existing active future snooze time`() = runTest {
-        val futureTime = LocalTime.of(20, 0)
-        val initialSnoozeEpoch = System.currentTimeMillis() + (30 * 60 * 1000L)
-        val group = MedicationGroupEntity(
-            id = 42L,
-            personId = 1L,
-            name = "Noche",
-            scheduledTime = futureTime,
-            snoozeUntilEpochMs = initialSnoozeEpoch
-        )
-        coEvery { mockGroupDao.getGroupById(42L) } returns MedicationGroupWithMedications(group, emptyList())
-
-        val expectedTarget = java.time.Instant.ofEpochMilli(initialSnoozeEpoch)
-            .atZone(ZoneId.systemDefault())
-            .toLocalDateTime()
-            .plusMinutes(15)
-            .atZone(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli()
-
-        viewModel.onIntent(MainUiIntent.SnoozeGroup(groupId = 42L, minutes = 15))
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify {
-            mockScheduleRepository.snoozeSchedule(
-                eq(42L),
-                eq(expectedTarget)
-            )
-        }
-    }
-
-    @Test
     fun `setDefaultSnoozeMinutes intent updates settings and emits in uiState`() = runTest {
         viewModel.uiState.test {
             val initial = awaitItem()
@@ -293,11 +323,12 @@ class MainViewModelTest {
 
     @Test
     fun `confirmIntakeToday emits snackbar with Deshacer action pointing to UndoIntake`() = runTest {
+        every { mockContext.getString(R.string.msg_undo) } returns "Deshacer"
         viewModel.sideEffects.test {
             viewModel.onIntent(MainUiIntent.ConfirmIntakeToday(groupId = 9L))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            coVerify(exactly = 1) { mockScheduleRepository.confirmIntake(9L, LocalDate.now()) }
+            coVerify(exactly = 1) { mockScheduleRepository.confirmManualIntake(9L) }
             val effect = awaitItem() as MainSideEffect.ShowSnackbar
             assertEquals("Deshacer", effect.actionLabel)
             assertEquals(MainUiIntent.UndoIntake(9L), effect.onActionIntent)
@@ -306,6 +337,7 @@ class MainViewModelTest {
 
     @Test
     fun `undoIntake intent delegates to repository and emits confirmation snackbar`() = runTest {
+        every { mockContext.getString(R.string.msg_intake_unmarked_today) } returns "Toma desmarcada para hoy"
         viewModel.sideEffects.test {
             viewModel.onIntent(MainUiIntent.UndoIntake(groupId = 9L))
             testDispatcher.scheduler.advanceUntilIdle()

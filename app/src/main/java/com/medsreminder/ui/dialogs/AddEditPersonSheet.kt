@@ -20,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.medsreminder.R
 import com.medsreminder.data.local.entity.PersonEntity
 import com.medsreminder.ui.components.rememberRingtonePicker
 import com.medsreminder.ui.components.ringtoneTitle
@@ -47,7 +49,7 @@ fun AddEditPersonSheet(
     val context = LocalContext.current
     var ringtoneUriString by remember(personToEdit) { mutableStateOf(personToEdit?.ringtoneUriString) }
     val ringtoneLabel = remember(ringtoneUriString) {
-        ringtoneTitle(context, ringtoneUriString, nullLabel = "Tono de alarma del sistema")
+        ringtoneTitle(context, ringtoneUriString, nullLabel = context.getString(R.string.forms_person_ringtone_system))
     }
     val launchRingtonePicker = rememberRingtonePicker { ringtoneUriString = it }
     var name by remember(personToEdit) { mutableStateOf(personToEdit?.name ?: "") }
@@ -67,12 +69,12 @@ fun AddEditPersonSheet(
                 .padding(bottom = 32.dp)
         ) {
             Text(
-                text = if (personToEdit == null) "Nuevo Perfil / Persona" else "Editar Perfil",
+                text = if (personToEdit == null) stringResource(R.string.forms_person_sheet_title_new) else stringResource(R.string.forms_person_sheet_title_edit),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Crea un perfil para asignar medicamentos y horarios personalizados.",
+                text = stringResource(R.string.forms_person_sheet_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -82,8 +84,8 @@ fun AddEditPersonSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nombre o Parentesco") },
-                placeholder = { Text("ej. Mamá, Carlos, Abuela Rosa") },
+                label = { Text(stringResource(R.string.forms_person_name_label)) },
+                placeholder = { Text(stringResource(R.string.forms_person_name_placeholder)) },
                 leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -93,7 +95,7 @@ fun AddEditPersonSheet(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Color identificador",
+                text = stringResource(R.string.forms_person_color_label),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold
             )
@@ -139,7 +141,7 @@ fun AddEditPersonSheet(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Sonido de alarma",
+                text = stringResource(R.string.forms_person_ringtone_label),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold
             )
@@ -154,7 +156,7 @@ fun AddEditPersonSheet(
                 Text(ringtoneLabel, maxLines = 1)
             }
             Text(
-                text = "Se usa en todos sus horarios, salvo que un horario tenga su propio sonido.",
+                text = stringResource(R.string.forms_person_ringtone_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -170,7 +172,7 @@ fun AddEditPersonSheet(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.forms_action_cancel))
                 }
                 Button(
                     onClick = {
@@ -183,7 +185,7 @@ fun AddEditPersonSheet(
                     modifier = Modifier.weight(1.2f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Guardar Perfil", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.forms_person_save), fontWeight = FontWeight.Bold)
                 }
             }
         }

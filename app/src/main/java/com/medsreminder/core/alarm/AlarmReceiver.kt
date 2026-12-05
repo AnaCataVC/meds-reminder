@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.medsreminder.R
 import com.medsreminder.core.notification.NotificationHelper
 import com.medsreminder.core.widget.WidgetUpdater
 import com.medsreminder.data.local.dao.MedicationGroupDao
@@ -50,7 +51,7 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                 val groupWithMeds = groupDao.getGroupById(groupId)
                 if (groupWithMeds != null && groupWithMeds.group.isActive) {
                     val person = personDao.getPersonById(groupWithMeds.group.personId).firstOrNull()
-                    val personName = person?.name ?: "Usuario"
+                    val personName = person?.name ?: context.getString(R.string.common_default_person_name)
 
                     val group = groupWithMeds.group
                     val ringtoneUriString = group.ringtoneUriString ?: person?.ringtoneUriString
@@ -70,9 +71,7 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                         return@launch
                     }
 
-                    val isAlreadyTakenToday = group.lastTakenDate?.let { !it.isBefore(doseDate) } == true
-                    val isAlreadySkippedToday = group.lastSkippedDate?.let { !it.isBefore(doseDate) } == true
-                    val isAlreadyResolvedToday = isAlreadyTakenToday || isAlreadySkippedToday
+                    val isAlreadyResolvedToday = group.isResolvedFor(doseDate)
 
                     // Check if person's alarms are currently suspended
                     val isPersonSuspended = person?.suspendedUntilEpochMs?.let { it > System.currentTimeMillis() } ?: false
@@ -88,11 +87,15 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                         // Answered in the meantime (or dismissed): nothing left to silence.
                         if (notificationHelper.isDoseNotificationActive(groupId)) {
                             notificationHelper.showMedicationNotification(
-                                groupWithMeds, personName, ringtoneUriString, doseDate, silent = true
+                                groupWithMeds, personName, ringtoneUriString, doseDate,
+                                snoozeMinutes = alarmSettings.defaultSnoozeMinutes, silent = true
                             )
                         }
                     } else if (action == ACTION_FIRE_ALARM) {
-                        notificationHelper.showMedicationNotification(groupWithMeds, personName, ringtoneUriString, doseDate)
+                        notificationHelper.showMedicationNotification(
+                            groupWithMeds, personName, ringtoneUriString, doseDate,
+                            snoozeMinutes = alarmSettings.defaultSnoozeMinutes
+                        )
                         val timeoutMinutes = alarmSettings.ringTimeoutMinutes
                         if (timeoutMinutes > 0) {
                             alarmScheduler.scheduleRingTimeout(
