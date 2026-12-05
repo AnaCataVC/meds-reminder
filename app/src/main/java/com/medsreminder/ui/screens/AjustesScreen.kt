@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import com.medsreminder.core.notification.NotificationHelper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -21,8 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.medsreminder.R
 import com.medsreminder.core.alarm.AlarmSettings
 import com.medsreminder.ui.dialogs.BatteryOptimizationDialog
 import com.medsreminder.ui.main.MainUiIntent
@@ -59,20 +62,20 @@ fun AjustesScreen(
 
     if (showRingTimeoutDialog) {
         val options = listOf(
-            0 to "Hasta responder",
-            1 to "1 minuto",
-            3 to "3 minutos",
-            5 to "5 minutos",
-            10 to "10 minutos",
-            15 to "15 minutos"
+            0 to stringResource(R.string.settings_ring_until_answered),
+            1 to stringResource(R.string.settings_option_one_minute),
+            3 to stringResource(R.string.settings_option_minutes, 3),
+            5 to stringResource(R.string.settings_option_minutes, 5),
+            10 to stringResource(R.string.settings_option_minutes, 10),
+            15 to stringResource(R.string.settings_option_minutes, 15)
         )
         AlertDialog(
             onDismissRequest = { showRingTimeoutDialog = false },
-            title = { Text("Duración del sonido") },
+            title = { Text(stringResource(R.string.settings_ring_timeout_title)) },
             text = {
                 Column {
                     Text(
-                        "Pasado este tiempo, la alarma sonora se detendrá y quedará un recordatorio silencioso en tus notificaciones.",
+                        stringResource(R.string.settings_ring_timeout_dialog_text),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -103,7 +106,7 @@ fun AjustesScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showRingTimeoutDialog = false }) {
-                    Text("Cerrar")
+                    Text(stringResource(R.string.settings_close))
                 }
             }
         )
@@ -111,19 +114,19 @@ fun AjustesScreen(
 
     if (showSnoozeIntervalDialog) {
         val snoozeOptions = listOf(
-            5 to "5 minutos",
-            10 to "10 minutos (predeterminado)",
-            15 to "15 minutos",
-            20 to "20 minutos",
-            30 to "30 minutos"
+            5 to stringResource(R.string.settings_option_minutes, 5),
+            10 to stringResource(R.string.settings_option_minutes_default, 10),
+            15 to stringResource(R.string.settings_option_minutes, 15),
+            20 to stringResource(R.string.settings_option_minutes, 20),
+            30 to stringResource(R.string.settings_option_minutes, 30)
         )
         AlertDialog(
             onDismissRequest = { showSnoozeIntervalDialog = false },
-            title = { Text("Intervalo de posposición") },
+            title = { Text(stringResource(R.string.settings_snooze_interval_title)) },
             text = {
                 Column {
                     Text(
-                        "Tiempo que se sumará a la alarma cada vez que toques el botón de posponer en tus recordatorios.",
+                        stringResource(R.string.settings_snooze_interval_dialog_text),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -154,7 +157,7 @@ fun AjustesScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSnoozeIntervalDialog = false }) {
-                    Text("Cerrar")
+                    Text(stringResource(R.string.settings_close))
                 }
             }
         )
@@ -163,7 +166,7 @@ fun AjustesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ajustes", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.settings_top_bar_title), fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
@@ -179,7 +182,7 @@ fun AjustesScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Section 1: Confiabilidad y Permisos
-            SectionHeader(title = "Confiabilidad del Sistema y Alarmas")
+            SectionHeader(title = stringResource(R.string.settings_section_reliability))
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -188,31 +191,31 @@ fun AjustesScreen(
                 Column {
                     SettingsRow(
                         icon = Icons.Outlined.Alarm,
-                        title = "Permiso de Alarma Exacta",
-                        subtitle = if (state.hasExactAlarmPermission) "Concedido (Máxima precisión activa)" else "Restringido (Toca para activar)",
+                        title = stringResource(R.string.settings_exact_alarm_title),
+                        subtitle = if (state.hasExactAlarmPermission) stringResource(R.string.settings_exact_alarm_granted) else stringResource(R.string.settings_exact_alarm_restricted),
                         statusColor = if (state.hasExactAlarmPermission) SuccessGreen else MaterialTheme.colorScheme.error,
                         onClick = onRequestAlarmPermission
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     SettingsRow(
                         icon = Icons.Outlined.Timer,
-                        title = "Duración del sonido",
-                        subtitle = "${ringTimeoutLabel(state.ringTimeoutMinutes)}. Luego queda un aviso silencioso de dosis pendiente",
+                        title = stringResource(R.string.settings_ring_timeout_title),
+                        subtitle = stringResource(R.string.settings_ring_timeout_subtitle, ringTimeoutLabel(state.ringTimeoutMinutes)),
                         onClick = { showRingTimeoutDialog = true }
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     SettingsRow(
                         icon = Icons.Outlined.Snooze,
-                        title = "Intervalo de posposición",
-                        subtitle = "${state.defaultSnoozeMinutes} min por toque (acumulable en cada pulsación)",
+                        title = stringResource(R.string.settings_snooze_interval_title),
+                        subtitle = stringResource(R.string.settings_snooze_interval_subtitle, state.defaultSnoozeMinutes),
                         onClick = { showSnoozeIntervalDialog = true }
                     )
                     if (!state.canUseFullScreenIntent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                         SettingsRow(
                             icon = Icons.Outlined.Fullscreen,
-                            title = "Alarma a pantalla completa",
-                            subtitle = "Desactivada: la alarma no aparecerá sobre la pantalla bloqueada (Toca para activar)",
+                            title = stringResource(R.string.settings_full_screen_title),
+                            subtitle = stringResource(R.string.settings_full_screen_subtitle),
                             statusColor = MaterialTheme.colorScheme.error,
                             onClick = {
                                 context.startActivity(
@@ -226,27 +229,27 @@ fun AjustesScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     SettingsRow(
                         icon = Icons.Outlined.BatteryAlert,
-                        title = "Optimización de Batería (OEM)",
-                        subtitle = "Guía para Xiaomi, Samsung, Huawei y otros",
+                        title = stringResource(R.string.settings_battery_title),
+                        subtitle = stringResource(R.string.settings_battery_subtitle),
                         onClick = { showBatteryDialog = true }
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     SettingsRow(
                         icon = Icons.Outlined.Notifications,
-                        title = "Ajustes de Notificaciones",
-                        subtitle = "Configurar sonido y vibración global del sistema",
-                        onClick = {
-                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            }
-                            context.startActivity(intent)
-                        }
+                        title = stringResource(R.string.settings_notifications_title),
+                        subtitle = if (state.hasNotificationPermission) {
+                            stringResource(R.string.settings_notifications_enabled)
+                        } else {
+                            stringResource(R.string.settings_notifications_disabled)
+                        },
+                        statusColor = if (state.hasNotificationPermission) SuccessGreen else MaterialTheme.colorScheme.error,
+                        onClick = { context.startActivity(NotificationHelper.appNotificationSettingsIntent(context)) }
                     )
                 }
             }
 
             // Section 2: Experiencia y Alarma Avanzada
-            SectionHeader(title = "Experiencia y Modos de Alarma")
+            SectionHeader(title = stringResource(R.string.settings_section_experience))
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -255,8 +258,8 @@ fun AjustesScreen(
                 Column {
                     SettingsSwitchRow(
                         icon = Icons.Outlined.Checklist,
-                        title = "Confirmación individual por medicamento",
-                        subtitle = "Muestra casillas en la pantalla de alarma para marcar qué medicamentos tomaste y cuáles omitiste.",
+                        title = stringResource(R.string.settings_individual_confirmation_title),
+                        subtitle = stringResource(R.string.settings_individual_confirmation_subtitle),
                         checked = state.isIndividualMedConfirmationEnabled,
                         onCheckedChange = { onIntent(MainUiIntent.ToggleIndividualMedConfirmation(it)) }
                     )
@@ -264,7 +267,7 @@ fun AjustesScreen(
             }
 
             // Section 3: Copia de Seguridad (SAF)
-            SectionHeader(title = "Copia de Seguridad (100% Local)")
+            SectionHeader(title = stringResource(R.string.settings_section_backup))
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -273,8 +276,8 @@ fun AjustesScreen(
                 Column {
                     SettingsRow(
                         icon = Icons.Outlined.CloudUpload,
-                        title = "Exportar Respaldo (.json)",
-                        subtitle = "Guarda tus personas, medicamentos y horarios en tu dispositivo o Google Drive",
+                        title = stringResource(R.string.settings_export_title),
+                        subtitle = stringResource(R.string.settings_export_subtitle),
                         onClick = {
                             val filename = "meds_backup_${System.currentTimeMillis()}.json"
                             exportLauncher.launch(filename)
@@ -283,8 +286,8 @@ fun AjustesScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     SettingsRow(
                         icon = Icons.Outlined.CloudDownload,
-                        title = "Restaurar Respaldo (.json)",
-                        subtitle = "Carga un archivo de respaldo previo y reprograma todas las alarmas",
+                        title = stringResource(R.string.settings_import_title),
+                        subtitle = stringResource(R.string.settings_import_subtitle),
                         onClick = {
                             importLauncher.launch(arrayOf("application/json", "text/*"))
                         }
@@ -293,7 +296,7 @@ fun AjustesScreen(
             }
 
             // Section 3: Acerca de la App
-            SectionHeader(title = "Información")
+            SectionHeader(title = stringResource(R.string.settings_section_info))
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -301,13 +304,13 @@ fun AjustesScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Meds Reminder v${com.medsreminder.BuildConfig.VERSION_NAME}",
+                        text = stringResource(R.string.settings_app_version, com.medsreminder.BuildConfig.VERSION_NAME),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Aplicación 100% nativa y offline-first. Tus datos médicos nunca salen de este dispositivo.",
+                        text = stringResource(R.string.settings_app_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -330,8 +333,13 @@ private fun SectionHeader(title: String) {
     )
 }
 
+@Composable
 private fun ringTimeoutLabel(minutes: Int): String =
-    if (minutes == 0) "Suena hasta que se responda" else "Suena $minutes min"
+    if (minutes == 0) {
+        stringResource(R.string.settings_ring_label_until_answered)
+    } else {
+        stringResource(R.string.settings_ring_label_minutes, minutes)
+    }
 
 @Composable
 private fun SettingsRow(

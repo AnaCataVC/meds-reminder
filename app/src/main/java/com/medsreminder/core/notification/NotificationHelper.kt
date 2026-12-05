@@ -19,7 +19,9 @@ import androidx.core.app.NotificationCompat
 import com.medsreminder.MainActivity
 import com.medsreminder.R
 import com.medsreminder.core.alarm.NotificationActionReceiver
+import com.medsreminder.data.local.entity.MedicationEntity
 import com.medsreminder.data.local.entity.MedicationGroupWithMedications
+import com.medsreminder.utils.TimeFormat
 import java.time.LocalDate
 
 /**
@@ -35,20 +37,30 @@ class NotificationHelper(private val context: Context) {
         const val DEFAULT_CHANNEL_ID = "meds_reminder_alarm_channel_v2"
         const val PRE_ALARM_CHANNEL_ID = "meds_pre_alarm_silent_channel"
 
+        /** System screen where the user re-enables the app's notifications and channels. */
+        fun appNotificationSettingsIntent(context: Context): Intent =
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+
         const val ACTION_CONFIRM = "com.medsreminder.ACTION_CONFIRM"
-        const val ACTION_SNOOZE_10 = "com.medsreminder.ACTION_SNOOZE_10"
-        const val ACTION_SNOOZE_15 = "com.medsreminder.ACTION_SNOOZE_15"
+        // Keeps its original value so notifications posted before an update still resolve.
+        const val ACTION_SNOOZE_DEFAULT = "com.medsreminder.ACTION_SNOOZE_15"
+        const val LEGACY_SNOOZE_MINUTES = 15
         const val ACTION_SNOOZE_1H = "com.medsreminder.ACTION_SNOOZE_1H"
-        const val ACTION_POSTPONE_6H = "com.medsreminder.ACTION_POSTPONE_6H"
         const val ACTION_CANCEL_TODAY = "com.medsreminder.ACTION_CANCEL_TODAY"
         const val ACTION_DISMISS_PRE_ALARM = "com.medsreminder.ACTION_DISMISS_PRE_ALARM"
+        const val ACTION_UNDO_INTAKE = "com.medsreminder.ACTION_UNDO_INTAKE"
 
         const val EXTRA_GROUP_ID = "extra_group_id"
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
         const val EXTRA_DOSE_EPOCH_DAY = "extra_dose_epoch_day"
+        const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
 
         const val PRE_ALARM_ID_OFFSET = 100_000
         const val FULLSCREEN_INTENT_OFFSET = 50_000
+        const val UNDO_ID_OFFSET = 150_000
+        const val UNDO_WINDOW_MS = 10 * 60 * 1000L
     }
 
     /**
@@ -74,9 +86,9 @@ class NotificationHelper(private val context: Context) {
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
             val channelName = if (ringtoneUriString.isNullOrBlank()) {
-                "Recordatorios de Medicamentos"
+                context.getString(R.string.notif_channel_default_name)
             } else {
-                "Recordatorios Personalizados"
+                context.getString(R.string.notif_channel_custom_name)
             }
 
             val channel = NotificationChannel(
@@ -84,7 +96,7 @@ class NotificationHelper(private val context: Context) {
                 channelName,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Alarmas de recordatorio de tomas médicas"
+                description = context.getString(R.string.notif_channel_description)
                 setSound(soundUri, audioAttributes)
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 500)
@@ -104,10 +116,10 @@ class NotificationHelper(private val context: Context) {
             if (notificationManager.getNotificationChannel(PRE_ALARM_CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     PRE_ALARM_CHANNEL_ID,
-                    "Avisos Previos Silenciosos",
+                    context.getString(R.string.notif_channel_pre_alarm_name),
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Notificaciones anticipadas sin sonido antes de que suene la alarma"
+                    description = context.getString(R.string.notif_channel_pre_alarm_description)
                     enableVibration(false)
                     setSound(null, null)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -128,6 +140,7 @@ class NotificationHelper(private val context: Context) {
         personName: String,
         ringtoneUriString: String?,
         doseDate: LocalDate,
+        snoozeMinutes: Int,
         silent: Boolean = false
     ) {
         val group = groupWithMeds.group
@@ -140,13 +153,7 @@ class NotificationHelper(private val context: Context) {
         if (silent) cancelNotification(notificationId)
 
         val activeMeds = groupWithMeds.activeMedicationsForDate(doseDate)
-        val medListSummary = if (activeMeds.isEmpty()) {
-            "Sin medicamentos asignados"
-        } else {
-            activeMeds.joinToString(", ") {
-                "${it.name}${it.dosage?.let { d -> " ($d)" } ?: ""}"
-            }
-        }
+        val medListSummary = medicationListSummary(activeMeds)
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -165,23 +172,37 @@ class NotificationHelper(private val context: Context) {
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
-            notificationId + 50000,
+            notificationId + FULLSCREEN_INTENT_OFFSET,
             fullScreenIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         // Action PendingIntents (Android SystemUI strictly displays up to 3 actions reliably)
         val confirmIntent = createActionPendingIntent(ACTION_CONFIRM, group.id, notificationId, doseDate, 1)
-        val snooze15Intent = createActionPendingIntent(ACTION_SNOOZE_15, group.id, notificationId, doseDate, 2)
+        // The minutes travel with the action, so the button applies exactly what its label promised
+        // even if the setting changes while the notification is up.
+        val snoozeDefaultIntent = createActionPendingIntent(
+            ACTION_SNOOZE_DEFAULT, group.id, notificationId, doseDate, 2, snoozeMinutes = snoozeMinutes
+        )
         val snooze1hIntent = createActionPendingIntent(ACTION_SNOOZE_1H, group.id, notificationId, doseDate, 3)
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_medication)
-            .setContentTitle(if (silent) "⏰ Dosis pendiente: ${group.name}" else "⏰ Hora de tomar: ${group.name}")
-            .setContentText("Para $personName: $medListSummary")
+            .setContentTitle(
+                context.getString(
+                    if (silent) R.string.notif_dose_pending_title else R.string.notif_dose_time_title,
+                    group.name
+                )
+            )
+            .setContentText(context.getString(R.string.notif_dose_text, personName, medListSummary))
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "Para $personName:\n$medListSummary\n\nHora programada: ${group.scheduledTime}"
+                    context.getString(
+                        R.string.notif_dose_big_text,
+                        personName,
+                        medListSummary,
+                        TimeFormat.format(context, group.scheduledTime)
+                    )
                 )
             )
             .setContentIntent(contentPendingIntent)
@@ -189,17 +210,39 @@ class NotificationHelper(private val context: Context) {
             .setCategory(if (silent) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(false)
             .setOngoing(true) // Prevent accidental swipe until user takes action
-            .addAction(R.drawable.ic_check, "✅ Tomado", confirmIntent)
-            .addAction(R.drawable.ic_snooze, "⏳ 15 min", snooze15Intent)
-            .addAction(R.drawable.ic_schedule, "🕒 1 hora", snooze1hIntent)
+            .addAction(R.drawable.ic_check, context.getString(R.string.notif_action_taken), confirmIntent)
+            .addAction(R.drawable.ic_snooze, context.getString(R.string.notif_action_snooze_minutes, snoozeMinutes), snoozeDefaultIntent)
+            .addAction(R.drawable.ic_schedule, context.getString(R.string.notif_action_snooze_1h), snooze1hIntent)
         if (!silent) builder.setFullScreenIntent(fullScreenPendingIntent, true)
 
         notificationManager.notify(notificationId, builder.build())
     }
 
+    private fun medicationListSummary(activeMeds: List<MedicationEntity>): String =
+        if (activeMeds.isEmpty()) {
+            context.getString(R.string.notif_no_medications_assigned)
+        } else {
+            activeMeds.joinToString(", ") { med ->
+                med.dosage?.let { context.getString(R.string.notif_medication_with_dosage, med.name, it) } ?: med.name
+            }
+        }
+
     /** True while the group's main dose notification (ringing or silent) is still showing. */
     fun isDoseNotificationActive(groupId: Long): Boolean =
         notificationManager.activeNotifications.any { it.id == groupId.toInt() }
+
+    /**
+     * Whether a dose alarm can reach the user at all: the alarm is delivered only as a
+     * notification, so a denied POST_NOTIFICATIONS permission, app-level notifications turned
+     * off, or a blocked dose channel silently drops every reminder.
+     */
+    fun canPostDoseNotifications(): Boolean {
+        if (!notificationManager.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        return notificationManager.notificationChannels
+            .filter { it.id != PRE_ALARM_CHANNEL_ID }
+            .none { it.importance == NotificationManager.IMPORTANCE_NONE }
+    }
 
     /** Android 14+ can revoke full-screen intents; without it the alarm is only a heads-up. */
     fun canUseFullScreenIntent(): Boolean =
@@ -216,16 +259,10 @@ class NotificationHelper(private val context: Context) {
     ) {
         val group = groupWithMeds.group
         val channelId = getOrCreatePreAlarmChannel()
-        val notificationId = group.id.toInt() + 100000
+        val notificationId = group.id.toInt() + PRE_ALARM_ID_OFFSET
 
         val activeMeds = groupWithMeds.activeMedicationsForDate(doseDate)
-        val medListSummary = if (activeMeds.isEmpty()) {
-            "Sin medicamentos asignados"
-        } else {
-            activeMeds.joinToString(", ") {
-                "${it.name}${it.dosage?.let { d -> " ($d)" } ?: ""}"
-            }
-        }
+        val medListSummary = medicationListSummary(activeMeds)
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -243,20 +280,55 @@ class NotificationHelper(private val context: Context) {
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_medication)
-            .setContentTitle("🔔 Próxima toma en $minutesBefore min: ${group.name}")
-            .setContentText("Para $personName: $medListSummary (${group.scheduledTime})")
+            .setContentTitle(context.getString(R.string.notif_pre_alarm_title, minutesBefore, group.name))
+            .setContentText(
+                context.getString(
+                    R.string.notif_pre_alarm_text,
+                    personName,
+                    medListSummary,
+                    TimeFormat.format(context, group.scheduledTime)
+                )
+            )
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "Para $personName:\n$medListSummary\n\nHora programada: ${group.scheduledTime}\n¿Quieres tomarlo ya o desactivar la alarma de hoy?"
+                    context.getString(
+                        R.string.notif_pre_alarm_big_text,
+                        personName,
+                        medListSummary,
+                        TimeFormat.format(context, group.scheduledTime)
+                    )
                 )
             )
             .setContentIntent(contentPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
-            .addAction(R.drawable.ic_check, "✅ Tomar ya", confirmIntent)
-            .addAction(R.drawable.ic_close, "❌ Desactivar hoy", cancelIntent)
-            .addAction(R.drawable.ic_snooze, "Silenciar", dismissIntent)
+            .addAction(R.drawable.ic_check, context.getString(R.string.notif_action_mark_taken), confirmIntent)
+            .addAction(R.drawable.ic_close, context.getString(R.string.notif_action_skip_today), cancelIntent)
+            .addAction(R.drawable.ic_snooze, context.getString(R.string.notif_action_silence), dismissIntent)
+            .build()
+
+        notificationManager.notify(notificationId, notification)
+    }
+
+    /**
+     * Quiet receipt for an intake confirmed outside the app (widget, notification), where no
+     * snackbar can offer an undo. Expires after [UNDO_WINDOW_MS] so a stale undo can't erase a
+     * dose confirmed long ago.
+     */
+    fun showIntakeConfirmedNotification(groupId: Long, groupName: String) {
+        val notificationId = groupId.toInt() + UNDO_ID_OFFSET
+        val undoIntent = createActionPendingIntent(ACTION_UNDO_INTAKE, groupId, notificationId, LocalDate.now(), 21)
+
+        val notification = NotificationCompat.Builder(context, getOrCreatePreAlarmChannel())
+            .setSmallIcon(R.drawable.ic_check)
+            .setContentTitle(context.getString(R.string.notif_intake_recorded_title, groupName))
+            .setContentText(context.getString(R.string.notif_intake_recorded_text))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setTimeoutAfter(UNDO_WINDOW_MS)
+            .addAction(R.drawable.ic_close, context.getString(R.string.notif_action_undo), undoIntent)
             .build()
 
         notificationManager.notify(notificationId, notification)
@@ -318,13 +390,14 @@ class NotificationHelper(private val context: Context) {
 
     /**
      * Cancels all notifications associated with a medication group:
-     * main alarm, pre-alarm, and optional interactive notification.
-     * Also immediately silences any active ringing audio stream.
+     * main alarm, pre-alarm, undo receipt (any later transition makes it stale) and optional
+     * interactive notification. Also immediately silences any active ringing audio stream.
      */
     fun cancelAllForGroup(groupId: Long, additionalNotificationId: Int? = null) {
         val baseId = groupId.toInt()
         cancelNotification(baseId)
         cancelNotification(baseId + PRE_ALARM_ID_OFFSET)
+        cancelNotification(baseId + UNDO_ID_OFFSET)
         additionalNotificationId?.let { cancelNotification(it) }
         silenceAlarmAudio()
     }
@@ -334,13 +407,15 @@ class NotificationHelper(private val context: Context) {
         groupId: Long,
         notificationId: Int,
         doseDate: LocalDate,
-        suffix: Int
+        suffix: Int,
+        snoozeMinutes: Int? = null
     ): PendingIntent {
         val intent = Intent(context, NotificationActionReceiver::class.java).apply {
             this.action = action
             putExtra(EXTRA_GROUP_ID, groupId)
             putExtra(EXTRA_NOTIFICATION_ID, notificationId)
             putExtra(EXTRA_DOSE_EPOCH_DAY, doseDate.toEpochDay())
+            snoozeMinutes?.let { putExtra(EXTRA_SNOOZE_MINUTES, it) }
         }
         val requestCode = (groupId * 100 + suffix).toInt()
         return PendingIntent.getBroadcast(

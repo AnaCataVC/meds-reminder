@@ -26,18 +26,21 @@ import androidx.navigation.navArgument
 import com.medsreminder.ui.main.MainSideEffect
 import com.medsreminder.ui.main.MainViewModel
 import com.medsreminder.ui.screens.*
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.medsreminder.R
 import kotlinx.coroutines.launch
 
 sealed class BottomNavTab(
     val route: String,
-    val title: String,
+    @StringRes val titleRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    data object Horarios : BottomNavTab("horarios", "Horarios", Icons.Filled.Alarm, Icons.Outlined.Alarm)
-    data object Medicamentos : BottomNavTab("medicamentos", "Fármacos", Icons.Filled.Medication, Icons.Outlined.Medication)
-    data object Perfiles : BottomNavTab("perfiles", "Perfiles", Icons.Filled.People, Icons.Outlined.People)
-    data object Ajustes : BottomNavTab("ajustes", "Ajustes", Icons.Filled.Settings, Icons.Outlined.Settings)
+    data object Horarios : BottomNavTab("horarios", R.string.nav_horarios, Icons.Filled.Alarm, Icons.Outlined.Alarm)
+    data object Medicamentos : BottomNavTab("medicamentos", R.string.nav_medicamentos, Icons.Filled.Medication, Icons.Outlined.Medication)
+    data object Perfiles : BottomNavTab("perfiles", R.string.nav_perfiles, Icons.Filled.People, Icons.Outlined.People)
+    data object Ajustes : BottomNavTab("ajustes", R.string.nav_ajustes, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
 val BottomNavTabs = listOf(
@@ -109,10 +112,10 @@ fun MedsAppScaffold(
                             icon = {
                                 Icon(
                                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = tab.title
+                                    contentDescription = null
                                 )
                             },
-                            label = { Text(tab.title) }
+                            label = { Text(stringResource(tab.titleRes)) }
                         )
                     }
                 }

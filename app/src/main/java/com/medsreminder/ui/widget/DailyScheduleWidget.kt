@@ -43,6 +43,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import com.medsreminder.MainActivity
+import com.medsreminder.R
 import com.medsreminder.core.widget.WidgetScheduleItem
 import com.medsreminder.core.widget.WidgetScheduleResolver
 import com.medsreminder.data.local.dao.MedicationGroupDao
@@ -52,7 +53,9 @@ import com.medsreminder.ui.theme.PrimaryBlue
 import com.medsreminder.ui.widget.action.ConfirmIntakeActionCallback
 import kotlinx.coroutines.flow.emptyFlow
 import org.koin.core.context.GlobalContext
-import java.time.format.DateTimeFormatter
+import java.time.LocalDate
+import androidx.glance.LocalContext
+import com.medsreminder.utils.TimeFormat
 
 /**
  * Expanded home screen list widget (4x3 / 4x2) displaying today's complete medication schedule.
@@ -91,7 +94,10 @@ class DailyScheduleWidget : GlanceAppWidget() {
             val groups by groupsFlow.collectAsState(initial = initialGroups)
             val persons by personsFlow.collectAsState(initial = initialPersons)
 
-            val dailyItems = remember(groups, persons, selectedPersonId) {
+            // The date is a key so a refresh after midnight re-resolves "today" even when
+            // the data itself did not change.
+            val today = LocalDate.now()
+            val dailyItems = remember(groups, persons, selectedPersonId, today) {
                 WidgetScheduleResolver.resolveDailySchedule(
                     groupsWithMeds = groups,
                     persons = persons,
@@ -116,7 +122,8 @@ class DailyScheduleWidget : GlanceAppWidget() {
         items: List<WidgetScheduleItem>,
         configuredPerson: PersonEntity?
     ) {
-        val completedCount = items.count { it.isTakenToday }
+        val context = LocalContext.current
+        val completedCount = items.count { it.isResolvedToday }
         val totalCount = items.size
 
         Box(
@@ -150,7 +157,8 @@ class DailyScheduleWidget : GlanceAppWidget() {
                         Spacer(modifier = GlanceModifier.width(8.dp))
                     }
 
-                    val title = configuredPerson?.let { "Tomas de ${it.name}" } ?: "Tomas de Hoy"
+                    val title = configuredPerson?.let { context.getString(R.string.widget_ui_daily_title_person, it.name) }
+                        ?: context.getString(R.string.widget_ui_daily_title_today)
                     Text(
                         text = title,
                         style = TextStyle(
@@ -163,7 +171,7 @@ class DailyScheduleWidget : GlanceAppWidget() {
 
                     if (totalCount > 0) {
                         Text(
-                            text = "$completedCount/$totalCount",
+                            text = context.getString(R.string.widget_ui_progress_fraction, completedCount, totalCount),
                             style = TextStyle(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -184,9 +192,9 @@ class DailyScheduleWidget : GlanceAppWidget() {
                     ) {
                         Text(
                             text = if (configuredPerson != null) {
-                                "Sin horarios para ${configuredPerson.name} hoy"
+                                context.getString(R.string.widget_ui_daily_empty_person, configuredPerson.name)
                             } else {
-                                "Sin horarios programados para hoy"
+                                context.getString(R.string.widget_ui_daily_empty)
                             },
                             style = TextStyle(
                                 fontSize = 13.sp,
@@ -215,8 +223,9 @@ class DailyScheduleWidget : GlanceAppWidget() {
         item: WidgetScheduleItem,
         showPersonBadge: Boolean
     ) {
-        val timeFormatted = item.scheduledTime.format(DateTimeFormatter.ofPattern("hh:mm a"))
-        val isDone = item.isTakenToday
+        val context = LocalContext.current
+        val timeFormatted = TimeFormat.format(context, item.scheduledTime)
+        val isDone = item.isResolvedToday
 
         Column(
             modifier = GlanceModifier.fillMaxWidth()
@@ -291,16 +300,20 @@ class DailyScheduleWidget : GlanceAppWidget() {
 
                     if (isDone) {
                         Text(
-                            text = if (item.isPartialToday) "✓ Parcial (${item.takenCount}/${item.totalCount})" else "✓ Listo",
+                            text = when {
+                                item.isSkippedToday -> context.getString(R.string.widget_ui_status_skipped)
+                                item.isPartialToday -> context.getString(R.string.widget_ui_status_partial, item.takenCount, item.totalCount)
+                                else -> context.getString(R.string.widget_ui_status_done)
+                            },
                             style = TextStyle(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = GlanceTheme.colors.primary
+                                color = if (item.isSkippedToday) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.primary
                             )
                         )
                     } else {
                         Button(
-                            text = "✓ Tomar",
+                            text = context.getString(R.string.widget_ui_mark_taken),
                             onClick = actionRunCallback<ConfirmIntakeActionCallback>(
                                 actionParametersOf(WidgetConstants.PARAM_GROUP_ID to item.groupId)
                             )

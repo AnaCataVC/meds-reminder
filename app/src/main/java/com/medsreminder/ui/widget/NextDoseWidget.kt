@@ -41,6 +41,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.medsreminder.MainActivity
+import com.medsreminder.R
 import com.medsreminder.core.widget.WidgetScheduleItem
 import com.medsreminder.core.widget.WidgetScheduleResolver
 import com.medsreminder.data.local.dao.MedicationGroupDao
@@ -51,7 +52,10 @@ import com.medsreminder.ui.widget.action.ConfirmIntakeActionCallback
 import com.medsreminder.ui.widget.action.SnoozeActionCallback
 import kotlinx.coroutines.flow.emptyFlow
 import org.koin.core.context.GlobalContext
-import java.time.format.DateTimeFormatter
+import com.medsreminder.core.alarm.AlarmSettings
+import java.time.LocalDate
+import androidx.glance.LocalContext
+import com.medsreminder.utils.TimeFormat
 
 /**
  * Compact home screen widget (2x2 / 3x2) displaying the immediate next upcoming or due dose.
@@ -64,6 +68,7 @@ class NextDoseWidget : GlanceAppWidget() {
         val koin = runCatching { GlobalContext.get() }.getOrNull()
         val groupDao: MedicationGroupDao? = koin?.getOrNull()
         val personDao: PersonDao? = koin?.getOrNull()
+        val alarmSettings: AlarmSettings? = koin?.getOrNull()
 
         val initialGroups = groupDao?.getAllActiveGroupsSync() ?: emptyList()
         val initialPersons = personDao?.getAllPersonsList() ?: emptyList()
@@ -90,7 +95,10 @@ class NextDoseWidget : GlanceAppWidget() {
             val groups by groupsFlow.collectAsState(initial = initialGroups)
             val persons by personsFlow.collectAsState(initial = initialPersons)
 
-            val nextDose = remember(groups, persons, selectedPersonId) {
+            // The date is a key so a refresh after midnight re-resolves "today" even when
+            // the data itself did not change.
+            val today = LocalDate.now()
+            val nextDose = remember(groups, persons, selectedPersonId, today) {
                 WidgetScheduleResolver.resolveNextDose(
                     groupsWithMeds = groups,
                     persons = persons,
@@ -104,7 +112,9 @@ class NextDoseWidget : GlanceAppWidget() {
             GlanceTheme {
                 NextDoseContent(
                     nextDose = nextDose,
-                    configuredPerson = configuredPerson
+                    configuredPerson = configuredPerson,
+                    // Read on each composition so the label follows the setting the callback applies.
+                    snoozeMinutes = alarmSettings?.defaultSnoozeMinutes ?: AlarmSettings.DEFAULT_SNOOZE_MINUTES
                 )
             }
         }
@@ -113,8 +123,10 @@ class NextDoseWidget : GlanceAppWidget() {
     @Composable
     private fun NextDoseContent(
         nextDose: WidgetScheduleItem?,
-        configuredPerson: PersonEntity?
+        configuredPerson: PersonEntity?,
+        snoozeMinutes: Int
     ) {
+        val context = LocalContext.current
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
@@ -145,7 +157,8 @@ class NextDoseWidget : GlanceAppWidget() {
                     ) {}
                     Spacer(modifier = GlanceModifier.width(6.dp))
                     Text(
-                        text = configuredPerson?.let { "Meds • ${it.name}" } ?: "Meds Reminder",
+                        text = configuredPerson?.let { context.getString(R.string.widget_ui_header_person, it.name) }
+                            ?: context.getString(R.string.widget_ui_header_default),
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -157,7 +170,7 @@ class NextDoseWidget : GlanceAppWidget() {
                 Spacer(modifier = GlanceModifier.height(8.dp))
 
                 if (nextDose != null) {
-                    val timeFormatted = nextDose.scheduledTime.format(DateTimeFormatter.ofPattern("hh:mm a"))
+                    val timeFormatted = TimeFormat.format(context, nextDose.scheduledTime)
 
                     // Dose Info Section (Clickable to open MainActivity)
                     Column(
@@ -181,7 +194,7 @@ class NextDoseWidget : GlanceAppWidget() {
                             if (nextDose.isSnoozed) {
                                 Spacer(modifier = GlanceModifier.width(6.dp))
                                 Text(
-                                    text = "⏱ Pospuesto",
+                                    text = context.getString(R.string.widget_ui_snoozed_tag),
                                     style = TextStyle(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
@@ -193,7 +206,7 @@ class NextDoseWidget : GlanceAppWidget() {
 
                         // Group Name & Person Label (if multi-person view)
                         val labelText = if (configuredPerson == null) {
-                            "${nextDose.groupName} (${nextDose.personName})"
+                            context.getString(R.string.widget_ui_dose_label_with_person, nextDose.groupName, nextDose.personName)
                         } else {
                             nextDose.groupName
                         }
@@ -229,7 +242,7 @@ class NextDoseWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
-                            text = "✓ Tomar",
+                            text = context.getString(R.string.widget_ui_mark_taken),
                             onClick = actionRunCallback<ConfirmIntakeActionCallback>(
                                 actionParametersOf(WidgetConstants.PARAM_GROUP_ID to nextDose.groupId)
                             ),
@@ -237,7 +250,7 @@ class NextDoseWidget : GlanceAppWidget() {
                         )
                         Spacer(modifier = GlanceModifier.width(8.dp))
                         Button(
-                            text = "⏱ 15m",
+                            text = context.getString(R.string.widget_ui_snooze_button, snoozeMinutes),
                             onClick = actionRunCallback<SnoozeActionCallback>(
                                 actionParametersOf(WidgetConstants.PARAM_GROUP_ID to nextDose.groupId)
                             ),
@@ -269,7 +282,7 @@ class NextDoseWidget : GlanceAppWidget() {
                             )
                             Spacer(modifier = GlanceModifier.height(4.dp))
                             Text(
-                                text = "¡Todo al día por hoy!",
+                                text = context.getString(R.string.widget_ui_all_done_title),
                                 style = TextStyle(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
@@ -278,9 +291,9 @@ class NextDoseWidget : GlanceAppWidget() {
                             )
                             Text(
                                 text = if (configuredPerson != null) {
-                                    "Sin tomas pendientes para ${configuredPerson.name}"
+                                    context.getString(R.string.widget_ui_no_pending_person, configuredPerson.name)
                                 } else {
-                                    "No hay recordatorios pendientes"
+                                    context.getString(R.string.widget_ui_no_pending)
                                 },
                                 style = TextStyle(
                                     fontSize = 11.sp,

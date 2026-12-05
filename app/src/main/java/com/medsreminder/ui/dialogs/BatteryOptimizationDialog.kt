@@ -17,7 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.medsreminder.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -37,7 +39,7 @@ fun BatteryOptimizationDialog(onDismiss: () -> Unit) {
         },
         title = {
             Text(
-                text = "Optimización de Batería (OEM)",
+                text = stringResource(R.string.forms_battery_title),
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleLarge
             )
@@ -50,7 +52,7 @@ fun BatteryOptimizationDialog(onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Algunos fabricantes (Xiaomi, Samsung, Huawei, etc.) cierran aplicaciones en segundo plano para ahorrar batería, lo que puede retrasar o silenciar tus alarmas de medicamentos.",
+                    text = stringResource(R.string.forms_battery_description),
                     style = MaterialTheme.typography.bodyMedium
                 )
 
@@ -63,13 +65,13 @@ fun BatteryOptimizationDialog(onDismiss: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "💡 Pasos recomendados:",
+                            text = stringResource(R.string.forms_battery_steps_title),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelLarge
                         )
-                        StepItem("1. Establece la batería de la app en 'Sin restricciones'.")
-                        StepItem("2. En Xiaomi (MIUI/HyperOS), activa 'Inicio Automático'.")
-                        StepItem("3. En Samsung, añade la app a 'Aplicaciones que nunca se suspenden'.")
+                        StepItem(stringResource(R.string.forms_battery_step1))
+                        StepItem(stringResource(R.string.forms_battery_step2))
+                        StepItem(stringResource(R.string.forms_battery_step3))
                     }
                 }
             }
@@ -81,12 +83,12 @@ fun BatteryOptimizationDialog(onDismiss: () -> Unit) {
                     onDismiss()
                 }
             ) {
-                Text("Abrir Ajustes de Batería")
+                Text(stringResource(R.string.forms_battery_open_settings))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Entendido")
+                Text(stringResource(R.string.forms_battery_dismiss))
             }
         }
     )

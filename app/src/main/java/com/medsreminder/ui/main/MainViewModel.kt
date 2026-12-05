@@ -3,8 +3,10 @@ package com.medsreminder.ui.main
 import android.app.AlarmManager
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.medsreminder.R
 import com.medsreminder.core.alarm.AlarmSettings
 import com.medsreminder.core.alarm.AndroidAlarmScheduler
 import com.medsreminder.core.notification.NotificationHelper
@@ -19,14 +21,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 import com.medsreminder.domain.repository.MedicationScheduleRepository
 import com.medsreminder.core.widget.WidgetUpdater
+import com.medsreminder.utils.TimeFormat
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
@@ -42,11 +42,16 @@ class MainViewModel(
     private val widgetUpdater: WidgetUpdater? = null
 ) : ViewModel() {
 
+    private companion object {
+        const val TAG = "MainViewModel"
+    }
+
     private val _selectedPersonId = MutableStateFlow<Long?>(null)
     private val _medicationSearchQuery = MutableStateFlow("")
     private val _userMessage = MutableStateFlow<String?>(null)
     private val _hasExactAlarmPermission = MutableStateFlow(checkExactAlarmPermissionInternal())
     private val _canUseFullScreenIntent = MutableStateFlow(notificationHelper.canUseFullScreenIntent())
+    private val _hasNotificationPermission = MutableStateFlow(notificationHelper.canPostDoseNotifications())
     private val _ringTimeoutMinutes = MutableStateFlow(alarmSettings.ringTimeoutMinutes)
     private val _defaultSnoozeMinutes = MutableStateFlow(alarmSettings.defaultSnoozeMinutes)
     private val _isIndividualMedConfirmationEnabled = MutableStateFlow(alarmSettings.isIndividualMedicationConfirmationEnabled)
@@ -80,12 +85,19 @@ class MainViewModel(
         Triple(ringTimeout, defaultSnooze, isIndividualMedEnabled)
     }
 
-    val uiState: StateFlow<MainUiState> = combine(
-        _dataFlow,
+    private val _permissionsFlow = combine(
         _hasExactAlarmPermission,
         _canUseFullScreenIntent,
+        _hasNotificationPermission
+    ) { hasExactAlarm, canUseFullScreen, hasNotifications ->
+        Triple(hasExactAlarm, canUseFullScreen, hasNotifications)
+    }
+
+    val uiState: StateFlow<MainUiState> = combine(
+        _dataFlow,
+        _permissionsFlow,
         _settingsFlow
-    ) { (persons, selectedId, meds, search, message), hasPermission, canUseFullScreen, (ringTimeout, defaultSnooze, isIndividualMedEnabled) ->
+    ) { (persons, selectedId, meds, search, message), (hasPermission, canUseFullScreen, hasNotifications), (ringTimeout, defaultSnooze, isIndividualMedEnabled) ->
         val groupsFlow = if (selectedId == null) {
             groupDao.getAllGroupsWithMedications()
         } else {
@@ -101,6 +113,7 @@ class MainViewModel(
                 catalogMedications = meds,
                 medicationSearchQuery = search,
                 hasExactAlarmPermission = hasPermission,
+                hasNotificationPermission = hasNotifications,
                 canUseFullScreenIntent = canUseFullScreen,
                 ringTimeoutMinutes = ringTimeout,
                 defaultSnoozeMinutes = defaultSnooze,
@@ -155,6 +168,8 @@ class MainViewModel(
             is MainUiIntent.SetDefaultSnoozeMinutes -> {
                 alarmSettings.defaultSnoozeMinutes = intent.minutes
                 _defaultSnoozeMinutes.value = intent.minutes
+                // The widget's snooze button shows the interval in its label.
+                viewModelScope.launch { widgetUpdater?.notifyWidgetsChanged() }
             }
             is MainUiIntent.ToggleIndividualMedConfirmation -> {
                 alarmSettings.isIndividualMedicationConfirmationEnabled = intent.isEnabled
@@ -182,8 +197,12 @@ class MainViewModel(
                 notificationHelper.cancelAllForGroup(group.id)
                 alarmScheduler.cancelRingTimeout(group.id)
             }
-            val durationLabel = if (untilEndOfDay) "el resto del día" else "${hours}h"
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Alarmas pausadas por $durationLabel"))
+            val durationLabel = if (untilEndOfDay) {
+                context.getString(R.string.msg_duration_rest_of_day)
+            } else {
+                context.getString(R.string.msg_duration_hours, hours)
+            }
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_alarms_paused_for, durationLabel)))
             widgetUpdater?.notifyWidgetsChanged()
         }
     }
@@ -192,7 +211,7 @@ class MainViewModel(
         viewModelScope.launch {
             personDao.setSuspendedUntil(personId, null)
             alarmScheduler.rescheduleAllActive()
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Alarmas reanudadas"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_alarms_resumed)))
             widgetUpdater?.notifyWidgetsChanged()
         }
     }
@@ -201,7 +220,7 @@ class MainViewModel(
         viewModelScope.launch {
             val name = intent.name.trim()
             if (name.isBlank()) {
-                _sideEffects.send(MainSideEffect.ShowSnackbar("El nombre no puede estar vacío"))
+                _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_person_name_empty)))
                 return@launch
             }
             // Copy the stored row so an edit keeps fields the sheet doesn't show (suspension, creation date).
@@ -209,7 +228,7 @@ class MainViewModel(
             val person = existing?.copy(name = name, colorHex = intent.colorHex, ringtoneUriString = intent.ringtoneUriString)
                 ?: PersonEntity(name = name, colorHex = intent.colorHex, ringtoneUriString = intent.ringtoneUriString)
             personDao.upsertPerson(person)
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Perfil guardado: $name"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_person_saved, name)))
             widgetUpdater?.notifyWidgetsChanged()
         }
     }
@@ -221,18 +240,14 @@ class MainViewModel(
     private fun deletePerson(person: PersonEntity) {
         viewModelScope.launch {
             // CASCADE removes the groups from Room but not their system alarms and notifications.
-            forEachGroupOfPerson(person.id) { group ->
-                alarmScheduler.cancel(group)
-                alarmScheduler.cancelRingTimeout(group.id)
-                notificationHelper.cancelAllForGroup(group.id)
-            }
+            forEachGroupOfPerson(person.id) { group -> stopGroupAlarms(group) }
             personDao.deletePerson(person)
             if (_selectedPersonId.value == person.id) {
                 _selectedPersonId.value = null
             }
             // Reschedule remaining alarms
             alarmScheduler.rescheduleAllActive()
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Perfil eliminado: ${person.name}"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_person_deleted, person.name)))
             widgetUpdater?.notifyWidgetsChanged()
         }
     }
@@ -249,7 +264,7 @@ class MainViewModel(
     ) {
         viewModelScope.launch {
             if (name.isBlank()) {
-                _sideEffects.send(MainSideEffect.ShowSnackbar("El nombre del medicamento es requerido"))
+                _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_medication_name_required)))
                 return@launch
             }
             medicationDao.upsertMedication(
@@ -265,7 +280,7 @@ class MainViewModel(
                 )
             )
             alarmScheduler.rescheduleAllActive()
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Medicamento guardado: $name"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_medication_saved, name)))
             widgetUpdater?.notifyWidgetsChanged()
         }
     }
@@ -274,7 +289,7 @@ class MainViewModel(
         viewModelScope.launch {
             medicationDao.deleteMedication(medication)
             alarmScheduler.rescheduleAllActive()
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Medicamento eliminado: ${medication.name}"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_medication_deleted, medication.name)))
             widgetUpdater?.notifyWidgetsChanged()
         }
     }
@@ -282,11 +297,11 @@ class MainViewModel(
     private fun saveGroup(intent: MainUiIntent.SaveGroup) {
         viewModelScope.launch {
             if (intent.name.isBlank()) {
-                _sideEffects.send(MainSideEffect.ShowSnackbar("Por favor ingresa un nombre para el horario"))
+                _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_group_name_required)))
                 return@launch
             }
             if (intent.personId == 0L) {
-                _sideEffects.send(MainSideEffect.ShowSnackbar("Debes asignar este horario a una persona"))
+                _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_group_person_required)))
                 return@launch
             }
 
@@ -297,7 +312,8 @@ class MainViewModel(
                 name = intent.name.trim(),
                 scheduledTime = intent.scheduledTime,
                 ringtoneUriString = intent.ringtoneUriString,
-                isActive = true,
+                // Editing must not resume a paused schedule; only new schedules start active.
+                isActive = existing?.isActive ?: true,
                 advanceNoticeMinutes = intent.advanceNoticeMinutes
             )
 
@@ -307,7 +323,7 @@ class MainViewModel(
                 alarmScheduler.schedule(updatedGroupWithMeds.group, updatedGroupWithMeds.medications)
             }
 
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Horario programado: ${group.name}"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_group_scheduled, group.name)))
             _sideEffects.send(MainSideEffect.NavigateBack)
             widgetUpdater?.notifyWidgetsChanged()
         }
@@ -316,9 +332,9 @@ class MainViewModel(
     private fun deleteGroup(groupId: Long) {
         viewModelScope.launch {
             val groupWithMeds = groupDao.getGroupById(groupId) ?: return@launch
-            alarmScheduler.cancel(groupWithMeds.group)
+            stopGroupAlarms(groupWithMeds.group)
             groupDao.deleteGroup(groupWithMeds.group)
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Horario eliminado"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_group_deleted)))
             _sideEffects.send(MainSideEffect.NavigateBack)
             widgetUpdater?.notifyWidgetsChanged()
         }
@@ -331,23 +347,30 @@ class MainViewModel(
             groupDao.updateGroup(updated)
             if (isActive) {
                 alarmScheduler.schedule(updated, groupWithMeds.medications)
-                _sideEffects.send(MainSideEffect.ShowSnackbar("Alarma activada"))
+                _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_alarm_activated)))
             } else {
-                alarmScheduler.cancel(updated)
-                _sideEffects.send(MainSideEffect.ShowSnackbar("Alarma pausada"))
+                stopGroupAlarms(updated)
+                _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_alarm_paused)))
             }
             widgetUpdater?.notifyWidgetsChanged()
         }
     }
 
+    // A group can be ringing when it is paused or deleted: besides the future alarms, its live
+    // notification (and audio) and pending ring timeout must go too.
+    private fun stopGroupAlarms(group: MedicationGroupEntity) {
+        alarmScheduler.cancel(group)
+        alarmScheduler.cancelRingTimeout(group.id)
+        notificationHelper.cancelAllForGroup(group.id)
+    }
+
     private fun confirmIntakeToday(groupId: Long) {
         viewModelScope.launch {
-            val today = LocalDate.now()
-            scheduleRepository.confirmIntake(groupId, today)
+            scheduleRepository.confirmManualIntake(groupId)
             _sideEffects.send(
                 MainSideEffect.ShowSnackbar(
-                    message = "¡Toma confirmada para hoy!",
-                    actionLabel = "Deshacer",
+                    message = context.getString(R.string.msg_intake_confirmed_today),
+                    actionLabel = context.getString(R.string.msg_undo),
                     onActionIntent = MainUiIntent.UndoIntake(groupId)
                 )
             )
@@ -357,46 +380,27 @@ class MainViewModel(
     private fun undoIntake(groupId: Long) {
         viewModelScope.launch {
             scheduleRepository.undoIntake(groupId)
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Toma desmarcada para hoy"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_intake_unmarked_today)))
         }
     }
 
     private fun reactivateSchedule(groupId: Long) {
         viewModelScope.launch {
             scheduleRepository.reactivateSchedule(groupId)
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Alarma reactivada para hoy"))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_alarm_reactivated_today)))
         }
     }
 
     private fun snoozeGroup(groupId: Long, minutes: Int) {
         viewModelScope.launch {
             val groupWithMeds = groupDao.getGroupById(groupId)
-            val now = LocalDateTime.now()
-            val today = LocalDate.now()
-            val baseDateTime = groupWithMeds?.let {
-                val currentSnooze = it.group.snoozeUntilEpochMs?.takeIf { epoch -> epoch > System.currentTimeMillis() }
-                if (currentSnooze != null) {
-                    Instant.ofEpochMilli(currentSnooze).atZone(ZoneId.systemDefault()).toLocalDateTime()
-                } else {
-                    it.group.scheduledTime.atDate(today)
-                }
-            } ?: now
-
-            val targetDateTime = baseDateTime.plusMinutes(minutes.toLong())
-            val finalDateTime = if (targetDateTime.isBefore(now)) {
-                now.plusMinutes(minutes.toLong())
-            } else {
-                targetDateTime
-            }
-
             val isCumulative = groupWithMeds?.group?.snoozeUntilEpochMs?.let { it > System.currentTimeMillis() } == true
-            val triggerEpoch = finalDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            scheduleRepository.snoozeSchedule(groupId, triggerEpoch)
-            val formattedTime = finalDateTime.toLocalTime().format(DateTimeFormatter.ofPattern("hh:mm a"))
+            val target = scheduleRepository.snoozeBy(groupId, minutes) ?: return@launch
+            val formattedTime = TimeFormat.format(context, target.toLocalTime())
             val message = if (isCumulative) {
-                "Pospuesto para las $formattedTime (+$minutes min adicionales)"
+                context.getString(R.string.msg_snoozed_until_cumulative, formattedTime, minutes)
             } else {
-                "Pospuesto para las $formattedTime"
+                context.getString(R.string.msg_snoozed_until, formattedTime)
             }
             _sideEffects.send(MainSideEffect.ShowSnackbar(message))
         }
@@ -405,7 +409,7 @@ class MainViewModel(
     private fun cancelSnooze(groupId: Long) {
         viewModelScope.launch {
             scheduleRepository.cancelSnooze(groupId)
-            _sideEffects.send(MainSideEffect.ShowSnackbar("Posposición cancelada. Horario restablecido."))
+            _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_snooze_cancelled)))
         }
     }
 
@@ -416,11 +420,12 @@ class MainViewModel(
                 val person = personDao.getPersonByIdSync(groupWithMeds.group.personId)
                 notificationHelper.showMedicationNotification(
                     groupWithMeds = groupWithMeds,
-                    personName = person?.name ?: "Usuario",
+                    personName = person?.name ?: context.getString(R.string.common_default_person_name),
                     ringtoneUriString = groupWithMeds.group.ringtoneUriString ?: person?.ringtoneUriString,
-                    doseDate = LocalDate.now()
+                    doseDate = LocalDate.now(),
+                    snoozeMinutes = alarmSettings.defaultSnoozeMinutes
                 )
-                _sideEffects.send(MainSideEffect.ShowSnackbar("🔔 Alarma de prueba activada"))
+                _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_test_alarm_activated)))
             }
         }
     }
@@ -429,10 +434,11 @@ class MainViewModel(
         viewModelScope.launch {
             backupManager.exportBackup(uri)
                 .onSuccess {
-                    _sideEffects.send(MainSideEffect.ShowSnackbar("✅ Respaldo exportado exitosamente"))
+                    _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_backup_exported)))
                 }
                 .onFailure {
-                    _sideEffects.send(MainSideEffect.ShowSnackbar("❌ Error al exportar respaldo: ${it.message}"))
+                    Log.e(TAG, "Backup export failed", it)
+                    _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_backup_export_failed)))
                 }
         }
     }
@@ -441,10 +447,18 @@ class MainViewModel(
         viewModelScope.launch {
             backupManager.importBackup(uri)
                 .onSuccess {
-                    _sideEffects.send(MainSideEffect.ShowSnackbar("✅ Respaldo restaurado exitosamente"))
+                    // The restore reschedules active groups only; one restored as paused may still
+                    // have a queued alarm or a live notification from before.
+                    groupDao.getAllGroupsWithMedications().first()
+                        .filter { !it.group.isActive }
+                        .forEach { stopGroupAlarms(it.group) }
+                    widgetUpdater?.notifyWidgetsChanged()
+                    _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_backup_restored)))
                 }
                 .onFailure {
-                    _sideEffects.send(MainSideEffect.ShowSnackbar("❌ Error al restaurar respaldo: ${it.message}"))
+                    // The raw exception text is for the log, not for the user.
+                    Log.e(TAG, "Backup import failed", it)
+                    _sideEffects.send(MainSideEffect.ShowSnackbar(context.getString(R.string.msg_backup_restore_failed)))
                 }
         }
     }
@@ -453,6 +467,7 @@ class MainViewModel(
         val granted = checkExactAlarmPermissionInternal()
         _hasExactAlarmPermission.value = granted
         _canUseFullScreenIntent.value = notificationHelper.canUseFullScreenIntent()
+        _hasNotificationPermission.value = notificationHelper.canPostDoseNotifications()
         return granted
     }
 

@@ -149,7 +149,7 @@ class AndroidAlarmScheduler(
         }
         return PendingIntent.getBroadcast(
             context,
-            (groupId + 100000).toInt(),
+            (groupId + PRE_ALARM_REQUEST_OFFSET).toInt(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -174,8 +174,7 @@ class AndroidAlarmScheduler(
 
         // If medication was already marked as taken or skipped today (or in the future for this cycle),
         // or if scheduled time already passed today, evaluate starting from tomorrow
-        val alreadyResolvedToday = (group.lastTakenDate != null && group.lastTakenDate >= targetDateTime.toLocalDate()) ||
-                (group.lastSkippedDate != null && group.lastSkippedDate >= targetDateTime.toLocalDate())
+        val alreadyResolvedToday = group.isResolvedFor(targetDateTime.toLocalDate())
         if (alreadyResolvedToday || targetDateTime.isBefore(referenceNow) || targetDateTime.isEqual(referenceNow)) {
             targetDateTime = targetDateTime.plusDays(1)
         }
@@ -192,6 +191,8 @@ class AndroidAlarmScheduler(
 
     companion object {
         private const val TAG = "AndroidAlarmScheduler"
+        // Request-code ranges per alarm kind, so one group's alarms never overwrite each other.
+        private const val PRE_ALARM_REQUEST_OFFSET = 100_000
         private const val RING_TIMEOUT_REQUEST_OFFSET = 200_000
 
         /**
@@ -214,6 +215,54 @@ class AndroidAlarmScheduler(
                 safetyCounter++
             }
             return candidate
+        }
+
+        /**
+         * Date a manual confirmation (schedule card, widget) resolves. Normally today, early
+         * intake included; but while the latest due dose from a previous day is still open
+         * (snoozed past midnight, or its notification still up), the tap answers that dose, so
+         * confirming it must not consume tonight's occurrence.
+         */
+        fun manualIntakeDate(
+            group: MedicationGroupEntity,
+            medications: List<MedicationEntity> = emptyList(),
+            isDoseNotificationActive: Boolean,
+            referenceNow: LocalDateTime = LocalDateTime.now()
+        ): LocalDate {
+            val today = referenceNow.toLocalDate()
+            val dueDate = currentDoseDate(group, medications, referenceNow)
+            if (!dueDate.isBefore(today)) return today
+
+            val dueResolved = group.isResolvedFor(dueDate)
+            val nowEpochMs = referenceNow.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val isSnoozed = group.snoozeUntilEpochMs?.let { it > nowEpochMs } == true
+            return if (!dueResolved && (isSnoozed || isDoseNotificationActive)) dueDate else today
+        }
+
+        /**
+         * When "postpone N minutes" makes the group ring, the same on every surface: an active
+         * snooze grows by N (taps accumulate); a dose already due or ringing rings N minutes from
+         * now; a dose still upcoming today is pushed N minutes past its scheduled time, so
+         * postponing never brings it forward.
+         */
+        fun snoozeTarget(
+            group: MedicationGroupEntity,
+            minutes: Int,
+            isDoseNotificationActive: Boolean,
+            referenceNow: LocalDateTime = LocalDateTime.now()
+        ): LocalDateTime {
+            val zone = ZoneId.systemDefault()
+            val nowEpochMs = referenceNow.atZone(zone).toInstant().toEpochMilli()
+            val activeSnooze = group.snoozeUntilEpochMs?.takeIf { it > nowEpochMs }
+            if (activeSnooze != null) {
+                return java.time.Instant.ofEpochMilli(activeSnooze).atZone(zone).toLocalDateTime()
+                    .plusMinutes(minutes.toLong())
+            }
+            val today = referenceNow.toLocalDate()
+            val upcomingToday = today.atTime(group.scheduledTime)
+            val isUpcoming = !isDoseNotificationActive && upcomingToday.isAfter(referenceNow) && !group.isResolvedFor(today)
+            val base = if (isUpcoming) upcomingToday else referenceNow
+            return base.plusMinutes(minutes.toLong())
         }
 
         /**

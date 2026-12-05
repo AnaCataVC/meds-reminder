@@ -311,4 +311,99 @@ class AlarmCalculationTest {
 
         assertEquals(LocalDate.of(2026, 8, 23), doseDate)
     }
+
+    private val lateGroup = MedicationGroupEntity(id = 1, personId = 1, name = "Noche", scheduledTime = LocalTime.of(23, 30))
+    private val afterMidnight = LocalDateTime.of(2026, 8, 18, 0, 10)
+
+    @Test
+    fun `manualIntakeDate resolves last night's dose while it is snoozed past midnight`() {
+        val snoozeUntil = LocalDateTime.of(2026, 8, 18, 0, 15).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val group = lateGroup.copy(snoozeUntilEpochMs = snoozeUntil)
+
+        val date = AndroidAlarmScheduler.manualIntakeDate(group, isDoseNotificationActive = false, referenceNow = afterMidnight)
+
+        assertEquals(LocalDate.of(2026, 8, 17), date)
+    }
+
+    @Test
+    fun `manualIntakeDate resolves last night's dose while its notification is still up`() {
+        val date = AndroidAlarmScheduler.manualIntakeDate(lateGroup, isDoseNotificationActive = true, referenceNow = afterMidnight)
+
+        assertEquals(LocalDate.of(2026, 8, 17), date)
+    }
+
+    @Test
+    fun `manualIntakeDate is today when last night's dose is no longer open`() {
+        val answered = lateGroup.copy(lastTakenDate = LocalDate.of(2026, 8, 17))
+
+        assertEquals(
+            LocalDate.of(2026, 8, 18),
+            AndroidAlarmScheduler.manualIntakeDate(answered, isDoseNotificationActive = true, referenceNow = afterMidnight)
+        )
+        assertEquals(
+            LocalDate.of(2026, 8, 18),
+            AndroidAlarmScheduler.manualIntakeDate(lateGroup, isDoseNotificationActive = false, referenceNow = afterMidnight)
+        )
+    }
+
+    private val evening = MedicationGroupEntity(id = 2, personId = 1, name = "Tarde", scheduledTime = LocalTime.of(20, 0))
+    private fun epochOf(dateTime: LocalDateTime) = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    @Test
+    fun `snoozeTarget pushes an upcoming dose past its scheduled time, never earlier`() {
+        val target = AndroidAlarmScheduler.snoozeTarget(
+            evening, 15, isDoseNotificationActive = false, referenceNow = LocalDateTime.of(2026, 8, 17, 10, 0)
+        )
+
+        assertEquals(LocalDateTime.of(2026, 8, 17, 20, 15), target)
+    }
+
+    @Test
+    fun `snoozeTarget counts from now for a dose already overdue`() {
+        val target = AndroidAlarmScheduler.snoozeTarget(
+            evening, 15, isDoseNotificationActive = false, referenceNow = LocalDateTime.of(2026, 8, 17, 20, 10)
+        )
+
+        assertEquals(LocalDateTime.of(2026, 8, 17, 20, 25), target)
+    }
+
+    @Test
+    fun `snoozeTarget counts from now for a dose ringing from before midnight`() {
+        val target = AndroidAlarmScheduler.snoozeTarget(
+            lateGroup, 15, isDoseNotificationActive = true, referenceNow = afterMidnight
+        )
+
+        assertEquals(LocalDateTime.of(2026, 8, 18, 0, 25), target)
+    }
+
+    @Test
+    fun `snoozeTarget accumulates on an active snooze`() {
+        val now = LocalDateTime.of(2026, 8, 17, 20, 10)
+        val snoozed = evening.copy(snoozeUntilEpochMs = epochOf(LocalDateTime.of(2026, 8, 17, 20, 40)))
+
+        val target = AndroidAlarmScheduler.snoozeTarget(snoozed, 15, isDoseNotificationActive = true, referenceNow = now)
+
+        assertEquals(LocalDateTime.of(2026, 8, 17, 20, 55), target)
+    }
+
+    @Test
+    fun `resolution predicates treat a later stored date as resolved`() {
+        val day = LocalDate.of(2026, 8, 17)
+        val takenEarlyForTomorrow = evening.copy(lastTakenDate = day.plusDays(1))
+
+        assertTrue(takenEarlyForTomorrow.isTakenFor(day))
+        assertTrue(takenEarlyForTomorrow.isResolvedFor(day))
+        assertEquals(false, evening.copy(lastSkippedDate = day.minusDays(1)).isResolvedFor(day))
+    }
+
+    @Test
+    fun `manualIntakeDate is today for an early intake before today's time`() {
+        val morning = lateGroup.copy(scheduledTime = LocalTime.of(14, 0))
+
+        val date = AndroidAlarmScheduler.manualIntakeDate(
+            morning, isDoseNotificationActive = false, referenceNow = LocalDateTime.of(2026, 8, 18, 10, 0)
+        )
+
+        assertEquals(LocalDate.of(2026, 8, 18), date)
+    }
 }

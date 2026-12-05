@@ -1,12 +1,15 @@
 package com.medsreminder.data.repository
 
+import com.medsreminder.core.alarm.AndroidAlarmScheduler
 import com.medsreminder.core.notification.NotificationHelper
 import com.medsreminder.core.widget.WidgetUpdater
 import com.medsreminder.data.local.dao.MedicationGroupDao
 import com.medsreminder.domain.repository.MedicationScheduleRepository
 import com.medsreminder.domain.scheduler.AlarmScheduler
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 
 /**
  * Concrete implementation of MedicationScheduleRepository.
@@ -34,6 +37,17 @@ class MedicationScheduleRepositoryImpl(
         widgetUpdater?.notifyWidgetsChanged()
     }
 
+    override suspend fun confirmManualIntake(groupId: Long, notificationId: Int?) {
+        val groupWithMeds = groupDao.getGroupById(groupId) ?: return
+        // Read before confirmIntake dismisses the notification that marks the dose as still open.
+        val date = AndroidAlarmScheduler.manualIntakeDate(
+            group = groupWithMeds.group,
+            medications = groupWithMeds.medications,
+            isDoseNotificationActive = notificationHelper.isDoseNotificationActive(groupId)
+        )
+        confirmIntake(groupId, date, notificationId)
+    }
+
     override suspend fun confirmPartialIntake(
         groupId: Long,
         date: LocalDate,
@@ -59,6 +73,23 @@ class MedicationScheduleRepositoryImpl(
         groupDao.setSnoozeTime(groupId, snoozeTriggerEpochMs)
         alarmScheduler.scheduleSnooze(groupId, snoozeTriggerEpochMs)
         widgetUpdater?.notifyWidgetsChanged()
+    }
+
+    override suspend fun snoozeBy(
+        groupId: Long,
+        minutes: Int,
+        notificationId: Int?,
+        answeringRingingDose: Boolean
+    ): LocalDateTime? {
+        val group = groupDao.getGroupById(groupId)?.group ?: return null
+        // Read before snoozeSchedule dismisses the notification that marks the dose as ringing.
+        val target = AndroidAlarmScheduler.snoozeTarget(
+            group = group,
+            minutes = minutes,
+            isDoseNotificationActive = answeringRingingDose || notificationHelper.isDoseNotificationActive(groupId)
+        )
+        snoozeSchedule(groupId, target.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), notificationId)
+        return target
     }
 
     override suspend fun cancelSnooze(groupId: Long) {

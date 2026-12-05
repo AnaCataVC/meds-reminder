@@ -18,9 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.medsreminder.R
 import com.medsreminder.data.local.entity.PersonEntity
 import com.medsreminder.ui.dialogs.AddEditPersonSheet
 import com.medsreminder.ui.main.MainUiIntent
@@ -52,9 +54,9 @@ fun PerfilesScreen(
     if (personToDelete != null) {
         AlertDialog(
             onDismissRequest = { personToDelete = null },
-            title = { Text("Eliminar Perfil") },
+            title = { Text(stringResource(R.string.forms_profiles_delete_title)) },
             text = {
-                Text("¿Estás seguro de eliminar a '${personToDelete?.name}'? Todos los horarios y recordatorios asociados a este perfil también serán eliminados.")
+                Text(stringResource(R.string.forms_profiles_delete_message, personToDelete?.name.orEmpty()))
             },
             confirmButton = {
                 Button(
@@ -64,12 +66,12 @@ fun PerfilesScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Eliminar")
+                    Text(stringResource(R.string.forms_action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { personToDelete = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.forms_action_cancel))
                 }
             }
         )
@@ -80,7 +82,7 @@ fun PerfilesScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Perfiles y Pacientes",
+                        text = stringResource(R.string.forms_profiles_title),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -91,7 +93,7 @@ fun PerfilesScreen(
             ExtendedFloatingActionButton(
                 onClick = { showAddPersonSheet = true },
                 icon = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
-                text = { Text("Nueva Persona") },
+                text = { Text(stringResource(R.string.forms_profiles_new)) },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
@@ -121,14 +123,14 @@ fun PerfilesScreen(
                             tint = MaterialTheme.colorScheme.outlineVariant
                         )
                         Text(
-                            text = "No hay perfiles registrados",
+                            text = stringResource(R.string.forms_profiles_empty),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.outline
                         )
                         Button(onClick = { showAddPersonSheet = true }) {
                             Icon(Icons.Default.PersonAdd, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Crear Primer Perfil")
+                            Text(stringResource(R.string.forms_profiles_create_first))
                         }
                     }
                 }
@@ -196,7 +198,11 @@ fun PerfilesScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = "$schedulesCount ${if (schedulesCount == 1) "horario asignado" else "horarios asignados"}",
+                                                text = if (schedulesCount == 1) {
+                                                    stringResource(R.string.forms_profiles_schedules_one, schedulesCount)
+                                                } else {
+                                                    stringResource(R.string.forms_profiles_schedules_many, schedulesCount)
+                                                },
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -207,14 +213,14 @@ fun PerfilesScreen(
                                         IconButton(onClick = { personToEdit = person }) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Edit,
-                                                contentDescription = "Editar",
+                                                contentDescription = stringResource(R.string.forms_action_edit),
                                                 tint = MaterialTheme.colorScheme.primary
                                             )
                                         }
                                         IconButton(onClick = { personToDelete = person }) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Delete,
-                                                contentDescription = "Eliminar",
+                                                contentDescription = stringResource(R.string.forms_action_delete),
                                                 tint = MaterialTheme.colorScheme.error
                                             )
                                         }
@@ -232,7 +238,7 @@ fun PerfilesScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = if (isSuspended) "⏸ Alarmas en pausa" else "Control de alarmas:",
+                                        text = if (isSuspended) stringResource(R.string.forms_profiles_alarms_paused) else stringResource(R.string.forms_profiles_alarm_control),
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isSuspended) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
@@ -245,7 +251,7 @@ fun PerfilesScreen(
                                         ) {
                                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Reanudar", fontSize = 12.sp)
+                                            Text(stringResource(R.string.forms_profiles_resume), fontSize = 12.sp)
                                         }
                                     } else {
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -253,13 +259,13 @@ fun PerfilesScreen(
                                                 onClick = { onIntent(MainUiIntent.SuspendPerson(person.id, hours = 6)) },
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                             ) {
-                                                Text("Pausar 6h", fontSize = 12.sp)
+                                                Text(stringResource(R.string.forms_profiles_pause_6h), fontSize = 12.sp)
                                             }
                                             OutlinedButton(
                                                 onClick = { onIntent(MainUiIntent.SuspendPerson(person.id, hours = null, untilEndOfDay = true)) },
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                             ) {
-                                                Text("Pausar Hoy", fontSize = 12.sp)
+                                                Text(stringResource(R.string.forms_profiles_pause_today), fontSize = 12.sp)
                                             }
                                         }
                                     }

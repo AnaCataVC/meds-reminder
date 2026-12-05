@@ -21,6 +21,23 @@ class WidgetScheduleResolverTest {
     private val medAspirin = MedicationEntity(id = 102L, name = "Aspirina 100mg")
 
     @Test
+    fun `a skipped dose counts as resolved for the daily widget`() {
+        val referenceNow = LocalDateTime.of(2026, 10, 26, 9, 0)
+        val skipped = MedicationGroupWithMedications(
+            group = MedicationGroupEntity(
+                id = 10L, personId = 1L, name = "Desayuno", scheduledTime = LocalTime.of(8, 0),
+                lastSkippedDate = referenceNow.toLocalDate()
+            ),
+            medications = listOf(medLosartan)
+        )
+
+        val item = WidgetScheduleResolver.resolveDailySchedule(listOf(skipped), allPersons, referenceNow = referenceNow).single()
+
+        assertTrue(item.isResolvedToday)
+        assertFalse(item.isTakenToday)
+    }
+
+    @Test
     fun `resolveDailySchedule filters by selectedPersonId correctly`() {
         // Monday 2026-10-26 at 07:00 AM
         val referenceNow = LocalDateTime.of(2026, 10, 26, 7, 0)

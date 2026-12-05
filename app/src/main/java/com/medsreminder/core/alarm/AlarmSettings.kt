@@ -27,11 +27,9 @@ class AlarmSettings(context: Context) {
     companion object {
         private const val KEY_RING_TIMEOUT_MINUTES = "ring_timeout_minutes"
         const val DEFAULT_RING_TIMEOUT_MINUTES = 5
-        val RING_TIMEOUT_OPTIONS = listOf(1, 2, 5, 10, 0)
 
         private const val KEY_DEFAULT_SNOOZE_MINUTES = "default_snooze_minutes"
         const val DEFAULT_SNOOZE_MINUTES = 10
-        val SNOOZE_INTERVAL_OPTIONS = listOf(5, 10, 15, 20, 30)
 
         private const val KEY_INDIVIDUAL_MED_CONFIRMATION = "individual_med_confirmation"
         const val DEFAULT_INDIVIDUAL_MED_CONFIRMATION = false

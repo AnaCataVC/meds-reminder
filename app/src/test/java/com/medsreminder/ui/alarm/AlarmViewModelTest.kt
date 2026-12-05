@@ -94,6 +94,52 @@ class AlarmViewModelTest {
     }
 
     @Test
+    fun `a second alarm is queued behind the shown one and shown after it is answered`() = runTest {
+        val secondGroup = MedicationGroupWithMedications(
+            group = sampleGroup.copy(id = 20L, name = "Otra persona"),
+            medications = emptyList()
+        )
+        coEvery { mockGroupDao.getGroupById(20L) } returns secondGroup
+        every { mockNotificationHelper.isDoseNotificationActive(20L) } returns true
+
+        viewModel.loadAlarm(10L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.loadAlarm(20L)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(10L, viewModel.uiState.value.groupWithMeds?.group?.id)
+        assertEquals(1, viewModel.uiState.value.queuedAlarmCount)
+
+        viewModel.confirmTaken()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isFinished)
+        assertEquals(20L, viewModel.uiState.value.groupWithMeds?.group?.id)
+        assertEquals(0, viewModel.uiState.value.queuedAlarmCount)
+
+        viewModel.confirmTaken()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) { mockScheduleRepository.confirmIntake(20L, any()) }
+        assertTrue(viewModel.uiState.value.isFinished)
+    }
+
+    @Test
+    fun `a queued alarm already answered from its notification is skipped`() = runTest {
+        coEvery { mockGroupDao.getGroupById(20L) } returns
+            MedicationGroupWithMedications(sampleGroup.copy(id = 20L), emptyList())
+        every { mockNotificationHelper.isDoseNotificationActive(20L) } returns false
+
+        viewModel.loadAlarm(10L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.loadAlarm(20L)
+        viewModel.confirmTaken()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isFinished)
+    }
+
+    @Test
     fun `confirmTaken immediately cancels all notifications and silences audio`() = runTest {
         viewModel.loadAlarm(10L)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -134,17 +180,17 @@ class AlarmViewModelTest {
     }
 
     @Test
-    fun `snooze10Min immediately cancels all notifications and silences audio`() = runTest {
+    fun `snooze immediately cancels all notifications and silences audio`() = runTest {
         viewModel.loadAlarm(10L)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.snooze10Min()
+        viewModel.snooze(10L)
 
         verify(exactly = 1) { mockNotificationHelper.cancelAllForGroup(10L) }
 
         testDispatcher.scheduler.advanceUntilIdle()
 
-        coVerify(exactly = 1) { mockScheduleRepository.snoozeSchedule(10L, any()) }
+        coVerify(exactly = 1) { mockScheduleRepository.snoozeBy(10L, 10, any(), true) }
         assertTrue(viewModel.uiState.value.isFinished)
     }
 
@@ -159,7 +205,7 @@ class AlarmViewModelTest {
 
         testDispatcher.scheduler.advanceUntilIdle()
 
-        coVerify(exactly = 1) { mockScheduleRepository.snoozeSchedule(10L, any()) }
+        coVerify(exactly = 1) { mockScheduleRepository.snoozeBy(10L, 60, any(), true) }
         assertTrue(viewModel.uiState.value.isFinished)
     }
 

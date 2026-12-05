@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.medsreminder.R
 import androidx.compose.runtime.Composable
 
 /**
@@ -45,5 +46,5 @@ fun ringtoneTitle(context: Context, uriString: String?, nullLabel: String): Stri
     if (uriString.isNullOrBlank()) return nullLabel
     return runCatching {
         RingtoneManager.getRingtone(context, Uri.parse(uriString))?.getTitle(context)
-    }.getOrNull() ?: "Tono personalizado"
+    }.getOrNull() ?: context.getString(R.string.forms_ringtone_custom)
 }

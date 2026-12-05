@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="Meds Reminder"
+            android:text="@string/widget_ui_preview_app_name"
             android:textColor="#4A5568"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -34,7 +34,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="08:30 AM"
+        android:text="@string/widget_ui_preview_next_time"
         android:textColor="#0061A4"
         android:textSize="22sp"
         android:textStyle="bold" />
@@ -44,7 +44,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="Desayuno (Mamá)"
+        android:text="@string/widget_ui_preview_breakfast"
         android:textColor="#1A202C"
         android:textSize="14sp"
         android:textStyle="bold" />
@@ -54,7 +54,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="Losartán 50mg, Omeprazol 20mg"
+        android:text="@string/widget_ui_preview_next_meds"
         android:textColor="#718096"
         android:textSize="12sp" />
 
@@ -71,7 +71,7 @@
             android:layout_weight="1"
             android:background="@drawable/widget_preview_button_bg"
             android:gravity="center"
-            android:text="✓ Tomar"
+            android:text="@string/widget_ui_mark_taken"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -83,7 +83,7 @@
             android:layout_weight="1"
             android:background="@drawable/widget_preview_button_tonal_bg"
             android:gravity="center"
-            android:text="⏱ 15m"
+            android:text="@string/widget_ui_preview_snooze"
             android:textColor="#001D36"
             android:textSize="13sp"
             android:textStyle="bold" />

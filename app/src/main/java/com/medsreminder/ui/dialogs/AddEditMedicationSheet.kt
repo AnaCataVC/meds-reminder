@@ -1,6 +1,6 @@
 package com.medsreminder.ui.dialogs
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -15,16 +15,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.medsreminder.R
 import com.medsreminder.data.local.entity.MedicationEntity
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,7 +68,8 @@ fun AddEditMedicationSheet(
     val cycleActiveDays = cycleActiveDaysText.toIntOrNull() ?: 0
     val cycleRestDays = cycleRestDaysText.toIntOrNull() ?: 0
     val isCycleInvalid = cycleEnabled && (cycleActiveDays <= 0 || cycleRestDays <= 0)
-    val canSave = name.isNotBlank() && !isCycleInvalid
+    val hasNoDays = daysOfWeekMask == 0
+    val canSave = name.isNotBlank() && !isCycleInvalid && !hasNoDays
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -76,12 +84,12 @@ fun AddEditMedicationSheet(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = if (medicationToEdit == null) "Nuevo Medicamento" else "Editar Medicamento",
+                text = if (medicationToEdit == null) stringResource(R.string.forms_med_sheet_title_new) else stringResource(R.string.forms_med_sheet_title_edit),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Configura el fármaco, sus días de toma y ciclos de descanso.",
+                text = stringResource(R.string.forms_med_sheet_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -91,8 +99,8 @@ fun AddEditMedicationSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nombre del Medicamento *") },
-                placeholder = { Text("ej. Losartán, Paracetamol, Insulina") },
+                label = { Text(stringResource(R.string.forms_med_sheet_name_label)) },
+                placeholder = { Text(stringResource(R.string.forms_med_sheet_name_placeholder)) },
                 leadingIcon = { Icon(Icons.Default.Medication, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -104,8 +112,8 @@ fun AddEditMedicationSheet(
             OutlinedTextField(
                 value = dosage,
                 onValueChange = { dosage = it },
-                label = { Text("Dosis / Presentación (Opcional)") },
-                placeholder = { Text("ej. 500 mg, 1 comprimido, 10 ml") },
+                label = { Text(stringResource(R.string.forms_med_sheet_dosage_label)) },
+                placeholder = { Text(stringResource(R.string.forms_med_sheet_dosage_placeholder)) },
                 leadingIcon = { Icon(Icons.Default.Numbers, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -117,8 +125,8 @@ fun AddEditMedicationSheet(
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Instrucciones / Notas (Opcional)") },
-                placeholder = { Text("ej. Tomar con abundante agua después del almuerzo") },
+                label = { Text(stringResource(R.string.forms_med_sheet_notes_label)) },
+                placeholder = { Text(stringResource(R.string.forms_med_sheet_notes_placeholder)) },
                 leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) },
                 maxLines = 3,
                 modifier = Modifier.fillMaxWidth(),
@@ -129,40 +137,48 @@ fun AddEditMedicationSheet(
 
             // Días de la Semana
             Text(
-                text = "Días de repetición",
+                text = stringResource(R.string.forms_med_sheet_repeat_days),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
 
             val days = listOf(
-                Triple("L", DayOfWeek.MONDAY, 1),
-                Triple("M", DayOfWeek.TUESDAY, 2),
-                Triple("M", DayOfWeek.WEDNESDAY, 4),
-                Triple("J", DayOfWeek.THURSDAY, 8),
-                Triple("V", DayOfWeek.FRIDAY, 16),
-                Triple("S", DayOfWeek.SATURDAY, 32),
-                Triple("D", DayOfWeek.SUNDAY, 64)
+                Triple(stringResource(R.string.forms_med_sheet_day_mon), DayOfWeek.MONDAY, 1),
+                Triple(stringResource(R.string.forms_med_sheet_day_tue), DayOfWeek.TUESDAY, 2),
+                Triple(stringResource(R.string.forms_med_sheet_day_wed), DayOfWeek.WEDNESDAY, 4),
+                Triple(stringResource(R.string.forms_med_sheet_day_thu), DayOfWeek.THURSDAY, 8),
+                Triple(stringResource(R.string.forms_med_sheet_day_fri), DayOfWeek.FRIDAY, 16),
+                Triple(stringResource(R.string.forms_med_sheet_day_sat), DayOfWeek.SATURDAY, 32),
+                Triple(stringResource(R.string.forms_med_sheet_day_sun), DayOfWeek.SUNDAY, 64)
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                days.forEach { (label, _, bit) ->
+                days.forEach { (label, dayOfWeek, bit) ->
                     val isEnabled = (daysOfWeekMask and bit) != 0
+                    val dayName = dayOfWeek
+                        .getDisplayName(TextStyle.FULL, Locale("es"))
+                        .replaceFirstChar { it.uppercase() }
                     Surface(
                         shape = CircleShape,
                         color = if (isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
-                            .size(38.dp)
-                            .clickable {
-                                daysOfWeekMask = if (isEnabled) {
-                                    daysOfWeekMask and bit.inv()
-                                } else {
-                                    daysOfWeekMask or bit
+                            .size(40.dp)
+                            .semantics { contentDescription = dayName }
+                            .toggleable(
+                                value = isEnabled,
+                                role = Role.Checkbox,
+                                onValueChange = {
+                                    daysOfWeekMask = if (isEnabled) {
+                                        daysOfWeekMask and bit.inv()
+                                    } else {
+                                        daysOfWeekMask or bit
+                                    }
                                 }
-                            }
+                            )
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -176,6 +192,15 @@ fun AddEditMedicationSheet(
                 }
             }
 
+            if (hasNoDays) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.forms_med_sheet_select_one_day),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
             // Quick preset chips
@@ -186,17 +211,17 @@ fun AddEditMedicationSheet(
                 FilterChip(
                     selected = daysOfWeekMask == 127,
                     onClick = { daysOfWeekMask = 127 },
-                    label = { Text("Diario", fontSize = 12.sp) }
+                    label = { Text(stringResource(R.string.forms_med_sheet_preset_daily), fontSize = 12.sp) }
                 )
                 FilterChip(
                     selected = daysOfWeekMask == 31,
                     onClick = { daysOfWeekMask = 31 },
-                    label = { Text("Lun a Vie", fontSize = 12.sp) }
+                    label = { Text(stringResource(R.string.forms_med_sheet_preset_weekdays), fontSize = 12.sp) }
                 )
                 FilterChip(
                     selected = daysOfWeekMask == 96,
                     onClick = { daysOfWeekMask = 96 },
-                    label = { Text("Fines de sem.", fontSize = 12.sp) }
+                    label = { Text(stringResource(R.string.forms_med_sheet_preset_weekends), fontSize = 12.sp) }
                 )
             }
 
@@ -206,12 +231,12 @@ fun AddEditMedicationSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Ciclo de descanso",
+                        text = stringResource(R.string.forms_med_sheet_cycle_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Toma durante unos días y descansa otros (ej. anticonceptivos 21/7).",
+                        text = stringResource(R.string.forms_med_sheet_cycle_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -225,7 +250,7 @@ fun AddEditMedicationSheet(
                     OutlinedTextField(
                         value = cycleActiveDaysText,
                         onValueChange = { cycleActiveDaysText = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Días toma") },
+                        label = { Text(stringResource(R.string.forms_med_sheet_cycle_active_days)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
@@ -233,7 +258,7 @@ fun AddEditMedicationSheet(
                     OutlinedTextField(
                         value = cycleRestDaysText,
                         onValueChange = { cycleRestDaysText = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Días descanso") },
+                        label = { Text(stringResource(R.string.forms_med_sheet_cycle_rest_days)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
@@ -241,7 +266,7 @@ fun AddEditMedicationSheet(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(onClick = { showCycleDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Inicio del ciclo: ${cycleStartDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
+                    Text(stringResource(R.string.forms_med_sheet_cycle_start, cycleStartDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))))
                 }
             }
 
@@ -257,9 +282,9 @@ fun AddEditMedicationSheet(
                                 cycleStartDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
                             }
                             showCycleDatePicker = false
-                        }) { Text("Aceptar") }
+                        }) { Text(stringResource(R.string.forms_action_accept)) }
                     },
-                    dismissButton = { TextButton(onClick = { showCycleDatePicker = false }) { Text("Cancelar") } }
+                    dismissButton = { TextButton(onClick = { showCycleDatePicker = false }) { Text(stringResource(R.string.forms_action_cancel)) } }
                 ) { DatePicker(state = datePickerState) }
             }
 
@@ -274,7 +299,7 @@ fun AddEditMedicationSheet(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.forms_action_cancel))
                 }
                 Button(
                     onClick = {
@@ -284,7 +309,7 @@ fun AddEditMedicationSheet(
                                 name,
                                 dosage.takeIf { it.isNotBlank() },
                                 description.takeIf { it.isNotBlank() },
-                                if (daysOfWeekMask == 0) 127 else daysOfWeekMask,
+                                daysOfWeekMask,
                                 if (cycleEnabled) cycleActiveDays else 0,
                                 if (cycleEnabled) cycleRestDays else 0,
                                 if (cycleEnabled) cycleStartDate else null
@@ -296,7 +321,7 @@ fun AddEditMedicationSheet(
                     modifier = Modifier.weight(1.2f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Guardar Fármaco", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.forms_med_sheet_save), fontWeight = FontWeight.Bold)
                 }
             }
         }

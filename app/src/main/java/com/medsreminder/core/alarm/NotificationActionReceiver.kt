@@ -4,7 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.medsreminder.R
 import com.medsreminder.core.notification.NotificationHelper
+import com.medsreminder.data.local.dao.MedicationGroupDao
 import com.medsreminder.domain.repository.MedicationScheduleRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
 
     private val scheduleRepository: MedicationScheduleRepository by inject()
     private val notificationHelper: NotificationHelper by inject()
+    private val groupDao: MedicationGroupDao by inject()
 
     companion object {
         private const val TAG = "NotificationActionReceiver"
@@ -49,26 +52,25 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
                 when (action) {
                     NotificationHelper.ACTION_CONFIRM -> {
                         scheduleRepository.confirmIntake(groupId, doseDate, notificationId)
+                        // The tapped notification is gone, so the receipt carries the undo.
+                        val groupName = groupDao.getGroupById(groupId)?.group?.name ?: context.getString(R.string.common_default_medication_name)
+                        notificationHelper.showIntakeConfirmedNotification(groupId, groupName)
                     }
 
-                    NotificationHelper.ACTION_SNOOZE_15 -> {
-                        val snoozeTriggerEpoch = System.currentTimeMillis() + (15 * 60 * 1000L)
-                        scheduleRepository.snoozeSchedule(groupId, snoozeTriggerEpoch, notificationId)
+                    NotificationHelper.ACTION_UNDO_INTAKE -> {
+                        scheduleRepository.undoIntake(groupId)
+                    }
+
+                    // The notification was dismissed above, so the ringing state is passed explicitly.
+                    NotificationHelper.ACTION_SNOOZE_DEFAULT -> {
+                        val minutes = intent.getIntExtra(
+                            NotificationHelper.EXTRA_SNOOZE_MINUTES, NotificationHelper.LEGACY_SNOOZE_MINUTES
+                        )
+                        scheduleRepository.snoozeBy(groupId, minutes, notificationId, answeringRingingDose = true)
                     }
 
                     NotificationHelper.ACTION_SNOOZE_1H -> {
-                        val snoozeTriggerEpoch = System.currentTimeMillis() + (60 * 60 * 1000L)
-                        scheduleRepository.snoozeSchedule(groupId, snoozeTriggerEpoch, notificationId)
-                    }
-
-                    NotificationHelper.ACTION_SNOOZE_10 -> {
-                        val snoozeTriggerEpoch = System.currentTimeMillis() + (10 * 60 * 1000L)
-                        scheduleRepository.snoozeSchedule(groupId, snoozeTriggerEpoch, notificationId)
-                    }
-
-                    NotificationHelper.ACTION_POSTPONE_6H -> {
-                        val postponeTriggerEpoch = System.currentTimeMillis() + (6 * 3600 * 1000L)
-                        scheduleRepository.snoozeSchedule(groupId, postponeTriggerEpoch, notificationId)
+                        scheduleRepository.snoozeBy(groupId, 60, notificationId, answeringRingingDose = true)
                     }
 
                     NotificationHelper.ACTION_CANCEL_TODAY -> {

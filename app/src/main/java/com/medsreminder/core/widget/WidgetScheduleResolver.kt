@@ -26,7 +26,10 @@ data class WidgetScheduleItem(
     val isSnoozed: Boolean,
     val snoozeUntilEpochMs: Long?,
     val isSuspended: Boolean
-)
+) {
+    /** Taken or skipped: either way nothing is left to do for this dose today. */
+    val isResolvedToday: Boolean get() = isTakenToday || isSkippedToday
+}
 
 /**
  * Pure calculation engine resolving daily schedules and immediate next doses for Glance AppWidgets.
@@ -59,8 +62,8 @@ object WidgetScheduleResolver {
             .map { item ->
                 val group = item.group
                 val person = personMap[group.personId]
-                val isTakenToday = group.lastTakenDate?.let { !it.isBefore(today) } == true
-                val isSkippedToday = group.lastSkippedDate?.let { !it.isBefore(today) } == true
+                val isTakenToday = group.isTakenFor(today)
+                val isSkippedToday = group.isSkippedFor(today)
                 val isSnoozed = group.snoozeUntilEpochMs != null && group.snoozeUntilEpochMs > referenceNowEpochMs
                 val isSuspended = person?.suspendedUntilEpochMs?.let { it > referenceNowEpochMs } ?: false
 
@@ -104,7 +107,7 @@ object WidgetScheduleResolver {
     ): WidgetScheduleItem? {
         val dailyItems = resolveDailySchedule(groupsWithMeds, persons, selectedPersonId, referenceNow)
 
-        val pendingItems = dailyItems.filter { !it.isTakenToday && !it.isSkippedToday && !it.isSuspended }
+        val pendingItems = dailyItems.filter { !it.isResolvedToday && !it.isSuspended }
         if (pendingItems.isEmpty()) return null
 
         // 1. If an active snooze is ringing or pending, give it highest priority

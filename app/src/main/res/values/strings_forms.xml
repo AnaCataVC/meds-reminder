@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared actions -->
+    <string name="forms_action_cancel">Cancelar</string>
+    <string name="forms_action_accept">Aceptar</string>
+    <string name="forms_action_delete">Eliminar</string>
+    <string name="forms_action_edit">Editar</string>
+    <string name="forms_action_back">Volver</string>
+    <string name="forms_action_clear">Limpiar</string>
+
+    <!-- AddEditGroupScreen -->
+    <string name="forms_group_ringtone_inherit">Usar el sonido de la persona</string>
+    <string name="forms_group_delete_title">Eliminar Horario</string>
+    <string name="forms_group_delete_message">¿Deseas eliminar este recordatorio y cancelar su alarma?</string>
+    <string name="forms_group_time_picker_title">Selecciona la hora de la alarma</string>
+    <string name="forms_group_title_new">Nuevo Horario</string>
+    <string name="forms_group_title_edit">Editar Horario</string>
+    <string name="forms_group_step1_title">1. Persona asignada *</string>
+    <string name="forms_group_new_person">+ Nueva Persona</string>
+    <string name="forms_group_no_profiles">No tienes perfiles creados todavía. Crea un perfil para asignar este horario.</string>
+    <string name="forms_group_create_first_person">Crear Primera Persona</string>
+    <string name="forms_group_step2_title">2. Nombre del Recordatorio *</string>
+    <string name="forms_group_name_placeholder">ej. Dosis de la Mañana, Antes de Dormir</string>
+    <string name="forms_group_name_required">Requerido para identificar el recordatorio</string>
+    <string name="forms_group_step3_title">3. Hora programada *</string>
+    <string name="forms_group_change_time">Cambiar Hora</string>
+    <string name="forms_group_step4_title">4. Medicamentos incluidos</string>
+    <string name="forms_group_new_medication">+ Nuevo Fármaco</string>
+    <string name="forms_group_no_catalog_medications">No hay fármacos en el catálogo. Puedes agregar uno con \'+ Nuevo Fármaco\'.</string>
+    <string name="forms_group_step5_title">5. Sonido de Alarma</string>
+    <string name="forms_group_ringtone_hint">Toca para elegir un sonido solo para este horario</string>
+    <string name="forms_group_step6_title">6. Aviso Previo Silencioso</string>
+    <string name="forms_group_advance_notice_description">Recibe una notificación silenciosa antes de que suene la alarma para tomarla u omitirla hoy.</string>
+    <string name="forms_group_advance_none">Sin aviso</string>
+    <string name="forms_group_advance_15">15 min antes</string>
+    <string name="forms_group_advance_30">30 min antes</string>
+    <string name="forms_group_no_medications_warning">Este horario no tiene medicamentos: la alarma sonará igual, pero sin indicar qué tomar.</string>
+    <string name="forms_group_save_new">Guardar y Activar Alarma</string>
+    <string name="forms_group_save_edit">Actualizar Horario</string>
+    <string name="forms_group_missing_person">seleccionar una persona (paso 1)</string>
+    <string name="forms_group_missing_name">escribir el nombre del recordatorio (paso 2)</string>
+    <string name="forms_group_missing_both">%1$s y %2$s</string>
+    <string name="forms_group_missing_warning">⚠️ Para guardar debes: %1$s.</string>
+
+    <!-- MedicamentosScreen -->
+    <string name="forms_meds_delete_title">Eliminar Medicamento</string>
+    <string name="forms_meds_delete_message">¿Estás seguro de eliminar \'%1$s\' del catálogo maestro? Se desvinculará de los horarios que lo usen.</string>
+    <string name="forms_meds_title">Catálogo de Medicamentos</string>
+    <string name="forms_meds_new">Nuevo Medicamento</string>
+    <string name="forms_meds_search_placeholder">Buscar en el catálogo...</string>
+    <string name="forms_meds_search_empty">No se encontraron medicamentos para \'%1$s\'</string>
+    <string name="forms_meds_catalog_empty">El catálogo está vacío</string>
+    <string name="forms_meds_register_first">Registrar Primer Medicamento</string>
+    <string name="forms_meds_dosage">Dosis: %1$s</string>
+    <string name="forms_meds_cycle_summary">Ciclo %1$d/%2$d</string>
+    <string name="forms_meds_days_weekends">Fines de semana</string>
+    <!-- Wednesday letter in the list summary differs from the sheet toggle ("X") on purpose to keep prior wording. -->
+    <string name="forms_meds_day_wed_summary">M</string>
+
+    <!-- PerfilesScreen -->
+    <string name="forms_profiles_delete_title">Eliminar Perfil</string>
+    <string name="forms_profiles_delete_message">¿Estás seguro de eliminar a \'%1$s\'? Todos los horarios y recordatorios asociados a este perfil también serán eliminados.</string>
+    <string name="forms_profiles_title">Perfiles y Pacientes</string>
+    <string name="forms_profiles_new">Nueva Persona</string>
+    <string name="forms_profiles_empty">No hay perfiles registrados</string>
+    <string name="forms_profiles_create_first">Crear Primer Perfil</string>
+    <string name="forms_profiles_schedules_one">%1$d horario asignado</string>
+    <string name="forms_profiles_schedules_many">%1$d horarios asignados</string>
+    <string name="forms_profiles_alarms_paused">⏸ Alarmas en pausa</string>
+    <string name="forms_profiles_alarm_control">Control de alarmas:</string>
+    <string name="forms_profiles_resume">Reanudar</string>
+    <string name="forms_profiles_pause_6h">Pausar 6h</string>
+    <string name="forms_profiles_pause_today">Pausar Hoy</string>
+
+    <!-- AddEditMedicationSheet -->
+    <string name="forms_med_sheet_title_new">Nuevo Medicamento</string>
+    <string name="forms_med_sheet_title_edit">Editar Medicamento</string>
+    <string name="forms_med_sheet_subtitle">Configura el fármaco, sus días de toma y ciclos de descanso.</string>
+    <string name="forms_med_sheet_name_label">Nombre del Medicamento *</string>
+    <string name="forms_med_sheet_name_placeholder">ej. Losartán, Paracetamol, Insulina</string>
+    <string name="forms_med_sheet_dosage_label">Dosis / Presentación (Opcional)</string>
+    <string name="forms_med_sheet_dosage_placeholder">ej. 500 mg, 1 comprimido, 10 ml</string>
+    <string name="forms_med_sheet_notes_label">Instrucciones / Notas (Opcional)</string>
+    <string name="forms_med_sheet_notes_placeholder">ej. Tomar con abundante agua después del almuerzo</string>
+    <string name="forms_med_sheet_repeat_days">Días de repetición</string>
+    <string name="forms_med_sheet_day_mon">L</string>
+    <string name="forms_med_sheet_day_tue">M</string>
+    <string name="forms_med_sheet_day_wed">X</string>
+    <string name="forms_med_sheet_day_thu">J</string>
+    <string name="forms_med_sheet_day_fri">V</string>
+    <string name="forms_med_sheet_day_sat">S</string>
+    <string name="forms_med_sheet_day_sun">D</string>
+    <string name="forms_med_sheet_select_one_day">Selecciona al menos un día</string>
+    <string name="forms_med_sheet_preset_daily">Diario</string>
+    <string name="forms_med_sheet_preset_weekdays">Lun a Vie</string>
+    <string name="forms_med_sheet_preset_weekends">Fines de sem.</string>
+    <string name="forms_med_sheet_cycle_title">Ciclo de descanso</string>
+    <string name="forms_med_sheet_cycle_description">Toma durante unos días y descansa otros (ej. anticonceptivos 21/7).</string>
+    <string name="forms_med_sheet_cycle_active_days">Días toma</string>
+    <string name="forms_med_sheet_cycle_rest_days">Días descanso</string>
+    <string name="forms_med_sheet_cycle_start">Inicio del ciclo: %1$s</string>
+    <string name="forms_med_sheet_save">Guardar Fármaco</string>
+
+    <!-- AddEditPersonSheet -->
+    <string name="forms_person_ringtone_system">Tono de alarma del sistema</string>
+    <string name="forms_person_sheet_title_new">Nuevo Perfil / Persona</string>
+    <string name="forms_person_sheet_title_edit">Editar Perfil</string>
+    <string name="forms_person_sheet_subtitle">Crea un perfil para asignar medicamentos y horarios personalizados.</string>
+    <string name="forms_person_name_label">Nombre o Parentesco</string>
+    <string name="forms_person_name_placeholder">ej. Mamá, Carlos, Abuela Rosa</string>
+    <string name="forms_person_color_label">Color identificador</string>
+    <string name="forms_person_ringtone_label">Sonido de alarma</string>
+    <string name="forms_person_ringtone_hint">Se usa en todos sus horarios, salvo que un horario tenga su propio sonido.</string>
+    <string name="forms_person_save">Guardar Perfil</string>
+
+    <!-- BatteryOptimizationDialog -->
+    <string name="forms_battery_title">Optimización de Batería (OEM)</string>
+    <string name="forms_battery_description">Algunos fabricantes (Xiaomi, Samsung, Huawei, etc.) cierran aplicaciones en segundo plano para ahorrar batería, lo que puede retrasar o silenciar tus alarmas de medicamentos.</string>
+    <string name="forms_battery_steps_title">💡 Pasos recomendados:</string>
+    <string name="forms_battery_step1">1. Establece la batería de la app en \'Sin restricciones\'.</string>
+    <string name="forms_battery_step2">2. En Xiaomi (MIUI/HyperOS), activa \'Inicio Automático\'.</string>
+    <string name="forms_battery_step3">3. En Samsung, añade la app a \'Aplicaciones que nunca se suspenden\'.</string>
+    <string name="forms_battery_open_settings">Abrir Ajustes de Batería</string>
+    <string name="forms_battery_dismiss">Entendido</string>
+
+    <!-- SnoozeOptionsSheet -->
+    <string name="forms_snooze_default_title">Posponer Recordatorio</string>
+    <string name="forms_snooze_currently_snoozed">Actualmente pospuesto hasta las %1$s. Elige cuándo reprogramar:</string>
+    <string name="forms_snooze_choose_time">Elige cuándo quieres que vuelva a sonar hoy:</string>
+    <string name="forms_snooze_option_5_min">5 minutos</string>
+    <string name="forms_snooze_option_10_min">10 minutos</string>
+    <string name="forms_snooze_option_15_min">15 minutos</string>
+    <string name="forms_snooze_option_30_min">30 minutos</string>
+    <string name="forms_snooze_option_1_hour">1 hora</string>
+    <string name="forms_snooze_option_2_hours">2 horas</string>
+    <string name="forms_snooze_custom_time">Tiempo personalizado...</string>
+    <string name="forms_snooze_reset_original">Restablecer horario original</string>
+    <string name="forms_snooze_dialog_title">Posponer Alarma</string>
+    <string name="forms_snooze_dialog_prompt">Ingresa cuántos minutos quieres posponer:</string>
+    <string name="forms_snooze_dialog_minutes_label">Minutos</string>
+    <string name="forms_snooze_dialog_invalid">Ingresa un número mayor que 0</string>
+    <string name="forms_snooze_dialog_confirm">Posponer</string>
+
+    <!-- RingtonePicker -->
+    <string name="forms_ringtone_custom">Tono personalizado</string>
+</resources>

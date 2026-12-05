@@ -58,6 +58,29 @@ class MedicationScheduleRepositoryTest {
     }
 
     @Test
+    fun `confirmManualIntake reads whether the dose is ringing before dismissing it`() = runTest {
+        repository.confirmManualIntake(5L, notificationId = 1005)
+
+        io.mockk.verifyOrder {
+            mockNotificationHelper.isDoseNotificationActive(5L)
+            mockNotificationHelper.cancelAllForGroup(5L, 1005)
+        }
+        coVerify(exactly = 1) { mockGroupDao.markGroupAsTaken(5L, any()) }
+    }
+
+    @Test
+    fun `snoozeBy reads whether the dose is ringing before dismissing it and returns the target`() = runTest {
+        val target = repository.snoozeBy(5L, 10, notificationId = 1005)
+
+        io.mockk.verifyOrder {
+            mockNotificationHelper.isDoseNotificationActive(5L)
+            mockNotificationHelper.cancelAllForGroup(5L, 1005)
+        }
+        val expectedEpoch = target!!.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        coVerify(exactly = 1) { mockGroupDao.setSnoozeTime(5L, expectedEpoch) }
+    }
+
+    @Test
     fun `confirmPartialIntake records partial intake and reschedules alarm`() = runTest {
         val today = LocalDate.now()
         val takenIds = listOf(10L, 20L)

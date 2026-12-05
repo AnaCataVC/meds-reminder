@@ -1,5 +1,6 @@
 package com.medsreminder.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,8 +15,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.medsreminder.R
 import com.medsreminder.data.local.entity.MedicationEntity
 import com.medsreminder.ui.dialogs.AddEditMedicationSheet
 import com.medsreminder.ui.main.MainUiIntent
@@ -27,6 +31,7 @@ fun MedicamentosScreen(
     state: MainUiState,
     onIntent: (MainUiIntent) -> Unit
 ) {
+    val context = LocalContext.current
     var showAddMedSheet by remember { mutableStateOf(false) }
     var medicationToEdit by remember { mutableStateOf<MedicationEntity?>(null) }
     var medicationToDelete by remember { mutableStateOf<MedicationEntity?>(null) }
@@ -58,9 +63,9 @@ fun MedicamentosScreen(
     if (medicationToDelete != null) {
         AlertDialog(
             onDismissRequest = { medicationToDelete = null },
-            title = { Text("Eliminar Medicamento") },
+            title = { Text(stringResource(R.string.forms_meds_delete_title)) },
             text = {
-                Text("¿Estás seguro de eliminar '${medicationToDelete?.name}' del catálogo maestro? Se desvinculará de los horarios que lo usen.")
+                Text(stringResource(R.string.forms_meds_delete_message, medicationToDelete?.name.orEmpty()))
             },
             confirmButton = {
                 Button(
@@ -70,12 +75,12 @@ fun MedicamentosScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Eliminar")
+                    Text(stringResource(R.string.forms_action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { medicationToDelete = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.forms_action_cancel))
                 }
             }
         )
@@ -86,7 +91,7 @@ fun MedicamentosScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Catálogo de Medicamentos",
+                        text = stringResource(R.string.forms_meds_title),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -97,7 +102,7 @@ fun MedicamentosScreen(
             ExtendedFloatingActionButton(
                 onClick = { showAddMedSheet = true },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Nuevo Medicamento") },
+                text = { Text(stringResource(R.string.forms_meds_new)) },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
@@ -113,12 +118,12 @@ fun MedicamentosScreen(
             OutlinedTextField(
                 value = state.medicationSearchQuery,
                 onValueChange = { onIntent(MainUiIntent.SearchMedications(it)) },
-                placeholder = { Text("Buscar en el catálogo...") },
+                placeholder = { Text(stringResource(R.string.forms_meds_search_placeholder)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.medicationSearchQuery.isNotEmpty()) {
                         IconButton(onClick = { onIntent(MainUiIntent.SearchMedications("")) }) {
-                            Icon(Icons.Default.Close, contentDescription = "Limpiar")
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.forms_action_clear))
                         }
                     }
                 },
@@ -149,9 +154,9 @@ fun MedicamentosScreen(
                         )
                         Text(
                             text = if (state.medicationSearchQuery.isNotBlank()) {
-                                "No se encontraron medicamentos para '${state.medicationSearchQuery}'"
+                                stringResource(R.string.forms_meds_search_empty, state.medicationSearchQuery)
                             } else {
-                                "El catálogo está vacío"
+                                stringResource(R.string.forms_meds_catalog_empty)
                             },
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.outline
@@ -160,7 +165,7 @@ fun MedicamentosScreen(
                             Button(onClick = { showAddMedSheet = true }) {
                                 Icon(Icons.Default.Add, contentDescription = null)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Registrar Primer Medicamento")
+                                Text(stringResource(R.string.forms_meds_register_first))
                             }
                         }
                     }
@@ -216,7 +221,7 @@ fun MedicamentosScreen(
                                         )
                                         if (!med.dosage.isNullOrBlank()) {
                                             Text(
-                                                text = "Dosis: ${med.dosage}",
+                                                text = stringResource(R.string.forms_meds_dosage, med.dosage),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -229,7 +234,7 @@ fun MedicamentosScreen(
                                             )
                                         }
                                         val freqSummary = remember(med.daysOfWeekMask, med.cycleActiveDays, med.cycleRestDays) {
-                                            formatMedicationSchedule(med)
+                                            formatMedicationSchedule(context, med)
                                         }
                                         if (freqSummary != null) {
                                             Text(
@@ -246,14 +251,14 @@ fun MedicamentosScreen(
                                     IconButton(onClick = { medicationToEdit = med }) {
                                         Icon(
                                             imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Editar",
+                                            contentDescription = stringResource(R.string.forms_action_edit),
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                     IconButton(onClick = { medicationToDelete = med }) {
                                         Icon(
                                             imageVector = Icons.Outlined.Delete,
-                                            contentDescription = "Eliminar",
+                                            contentDescription = stringResource(R.string.forms_action_delete),
                                             tint = MaterialTheme.colorScheme.error
                                         )
                                     }
@@ -267,17 +272,25 @@ fun MedicamentosScreen(
     }
 }
 
-private fun formatMedicationSchedule(med: MedicationEntity): String? {
+private fun formatMedicationSchedule(context: Context, med: MedicationEntity): String? {
     val parts = mutableListOf<String>()
     if (med.cycleActiveDays > 0 && med.cycleRestDays > 0) {
-        parts.add("Ciclo ${med.cycleActiveDays}/${med.cycleRestDays}")
+        parts.add(context.getString(R.string.forms_meds_cycle_summary, med.cycleActiveDays, med.cycleRestDays))
     }
     if (med.daysOfWeekMask != 127) {
         val daysLabel = when (med.daysOfWeekMask) {
-            31 -> "Lun a Vie"
-            96 -> "Fines de semana"
+            31 -> context.getString(R.string.forms_med_sheet_preset_weekdays)
+            96 -> context.getString(R.string.forms_meds_days_weekends)
             else -> {
-                val names = listOf("L", "M", "M", "J", "V", "S", "D")
+                val names = listOf(
+                    context.getString(R.string.forms_med_sheet_day_mon),
+                    context.getString(R.string.forms_med_sheet_day_tue),
+                    context.getString(R.string.forms_meds_day_wed_summary),
+                    context.getString(R.string.forms_med_sheet_day_thu),
+                    context.getString(R.string.forms_med_sheet_day_fri),
+                    context.getString(R.string.forms_med_sheet_day_sat),
+                    context.getString(R.string.forms_med_sheet_day_sun)
+                )
                 names.filterIndexed { i, _ -> (med.daysOfWeekMask and (1 shl i)) != 0 }.joinToString(", ")
             }
         }

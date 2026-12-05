@@ -53,6 +53,11 @@
             android:name=".core.alarm.NotificationActionReceiver"
             android:exported="false" />
 
+        <!-- Re-resolves widgets for the new day right after midnight -->
+        <receiver
+            android:name=".core.widget.MidnightWidgetRefreshReceiver"
+            android:exported="false" />
+
         <!-- Device Boot & Time Change Re-scheduler -->
         <receiver
             android:name=".core.alarm.BootReceiver"

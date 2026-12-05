@@ -35,6 +35,9 @@ class AndroidWidgetUpdater(
         }
 
         WidgetPreviewHelper.updateGeneratedPreviews(context)
+
+        runCatching { MidnightWidgetRefreshReceiver.schedule(context) }
+            .onFailure { e -> Log.w(TAG, "Could not arm midnight widget refresh: ${e.message}") }
     }
 
     companion object {

@@ -18,7 +18,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Agenda de Hoy"
+            android:text="@string/widget_ui_preview_daily_title"
             android:textColor="#1A202C"
             android:textSize="15sp"
             android:textStyle="bold" />
@@ -26,7 +26,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Todos"
+            android:text="@string/widget_ui_preview_daily_filter"
             android:textColor="#0061A4"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -45,7 +45,7 @@
         <TextView
             android:layout_width="65dp"
             android:layout_height="wrap_content"
-            android:text="08:00 AM"
+            android:text="@string/widget_ui_preview_time_morning"
             android:textColor="#0061A4"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -60,7 +60,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Desayuno (Mamá)"
+                android:text="@string/widget_ui_preview_breakfast"
                 android:textColor="#1A202C"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -68,7 +68,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Losartán 50mg, Omeprazol"
+                android:text="@string/widget_ui_preview_breakfast_meds"
                 android:textColor="#718096"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -76,7 +76,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="✓ Tomado"
+            android:text="@string/widget_ui_preview_done"
             android:textColor="#2E7D32"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -95,7 +95,7 @@
         <TextView
             android:layout_width="65dp"
             android:layout_height="wrap_content"
-            android:text="01:30 PM"
+            android:text="@string/widget_ui_preview_time_afternoon"
             android:textColor="#0061A4"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -110,7 +110,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Almuerzo (Papá)"
+                android:text="@string/widget_ui_preview_lunch"
                 android:textColor="#1A202C"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -118,7 +118,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Metformina 850mg"
+                android:text="@string/widget_ui_preview_lunch_meds"
                 android:textColor="#718096"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -126,7 +126,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Pendiente"
+            android:text="@string/widget_ui_preview_pending"
             android:textColor="#E65100"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -145,7 +145,7 @@
         <TextView
             android:layout_width="65dp"
             android:layout_height="wrap_content"
-            android:text="09:00 PM"
+            android:text="@string/widget_ui_preview_time_night"
             android:textColor="#0061A4"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -160,7 +160,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Noche (Mamá)"
+                android:text="@string/widget_ui_preview_night"
                 android:textColor="#1A202C"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -168,7 +168,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Atorvastatina 20mg"
+                android:text="@string/widget_ui_preview_night_meds"
                 android:textColor="#718096"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -176,7 +176,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Pendiente"
+            android:text="@string/widget_ui_preview_pending"
             android:textColor="#718096"
             android:textSize="11sp" />
     </LinearLayout>
