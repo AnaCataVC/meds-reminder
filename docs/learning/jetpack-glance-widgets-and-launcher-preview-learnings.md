@@ -219,3 +219,25 @@ Filtering upcoming doses using `pendingItems.firstOrNull { it.scheduledTime >= c
 ### The Solution
 Untaken doses sorted chronologically (`pendingItems.firstOrNull()`) guarantee that any overdue dose remains prominently displayed as the immediate action item until explicitly taken, snoozed, or skipped.
 
+---
+
+## 11. Samsung Galaxy Z Flip Cover Screen (Flex Window) Support
+
+### The Problem
+Standard Android home screen widgets (`android.appwidget.provider` with `android:widgetCategory="home_screen"`) do not appear in the cover screen widget picker (**Settings > Cover screen > Widgets**) on Samsung Galaxy Z Flip devices (One UI Flex Window).
+
+### The Solution
+1. **Declare Samsung-specific provider metadata** in `res/xml/samsung_sub_screen_widget_info.xml`:
+   ```xml
+   <samsung-appwidget-provider display="sub_screen" />
+   ```
+2. **Attach the metadata** to each widget `<receiver>` in `AndroidManifest.xml`:
+   ```xml
+   <meta-data
+       android:name="com.samsung.android.appwidget.provider"
+       android:resource="@xml/samsung_sub_screen_widget_info" />
+   ```
+3. **Include `keyguard` in `android:widgetCategory`** inside each widget's `appwidget-provider` XML:
+   ```xml
+   android:widgetCategory="home_screen|keyguard"
+   ```
