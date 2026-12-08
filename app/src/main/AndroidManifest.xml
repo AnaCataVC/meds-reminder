@@ -110,6 +110,9 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/next_dose_widget_info" />
+            <meta-data
+                android:name="com.samsung.android.appwidget.provider"
+                android:resource="@xml/samsung_sub_screen_widget_info" />
         </receiver>
 
         <!-- Daily Schedule Glance AppWidget Receiver -->
@@ -123,6 +126,9 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/daily_schedule_widget_info" />
+            <meta-data
+                android:name="com.samsung.android.appwidget.provider"
+                android:resource="@xml/samsung_sub_screen_widget_info" />
         </receiver>
     </application>
 
