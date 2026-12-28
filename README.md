@@ -77,3 +77,8 @@ To ensure medication alarms ring reliably on Android:
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
+## In-app Updates
+
+This app automatically checks public GitHub Releases (https://api.github.com/repos/AnaCataVC/meds-reminder/releases/latest) once every 24 hours using ETag caching (If-None-Match / 304 Not Modified), and lets you check on demand from Settings -> About. When a newer version is available, a dialog shows the release notes and opens the APK download in your browser (no REQUEST_INSTALL_PACKAGES permission is required).
+
+- **Privacy:** The `INTERNET` permission is used solely for this update check; no personal, health, or usage data is sent.

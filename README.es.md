@@ -76,3 +76,8 @@ Para asegurar que las alarmas de medicamentos suenen sin retraso en Android:
 
 Este proyecto está bajo la Licencia MIT. Consulta el archivo [LICENSE](LICENSE) para más detalles.
 
+## Actualizaciones en la app
+
+Esta aplicación comprueba automáticamente los releases públicos en GitHub (https://api.github.com/repos/AnaCataVC/meds-reminder/releases/latest) una vez cada 24 horas usando caché ETag (If-None-Match / 304 Not Modified), y también permite buscar actualizaciones manualmente desde Ajustes → Acerca de. Cuando hay una versión más nueva disponible, se muestra un diálogo con las notas y se abre la descarga del APK en el navegador (no requiere el permiso REQUEST_INSTALL_PACKAGES).
+
+- **Privacidad:** El permiso `INTERNET` se usa únicamente para esta consulta; no se envían datos personales, de salud ni de uso.
