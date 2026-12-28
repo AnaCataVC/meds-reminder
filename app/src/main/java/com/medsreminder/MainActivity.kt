@@ -13,8 +13,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.medsreminder.data.update.GitHubUpdateChecker
+import com.medsreminder.data.update.UpdateCheckResult
+import com.medsreminder.data.update.UpdateInfo
+import com.medsreminder.ui.components.UpdateAvailableDialog
 import com.medsreminder.ui.main.MainViewModel
 import com.medsreminder.ui.navigation.MedsAppScaffold
 import com.medsreminder.ui.theme.MedsReminderTheme
@@ -38,6 +47,33 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MedsReminderTheme {
+                var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+
+                LaunchedEffect(Unit) {
+                    val result = GitHubUpdateChecker.checkForUpdate(
+                        context = this@MainActivity,
+                        owner = "AnaCataVC",
+                        repo = "meds-reminder",
+                        force = false
+                    )
+                    if (result is UpdateCheckResult.Available &&
+                        !GitHubUpdateChecker.isVersionDismissed(this@MainActivity, result.info.latestVersion)
+                    ) {
+                        availableUpdate = result.info
+                    }
+                }
+
+                availableUpdate?.let { info ->
+                    UpdateAvailableDialog(
+                        info = info,
+                        onDismissLater = {
+                            GitHubUpdateChecker.dismissVersion(this@MainActivity, info.latestVersion)
+                            availableUpdate = null
+                        },
+                        onDownloaded = { availableUpdate = null }
+                    )
+                }
+
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

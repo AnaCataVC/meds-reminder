@@ -12,4 +12,15 @@
     <string name="widget_next_dose_description">Muestra la siguiente toma programada con botones de acción rápida.</string>
     <string name="widget_daily_schedule_title">Agenda de Medicamentos</string>
     <string name="widget_daily_schedule_description">Lista completa con todas las tomas programadas para el día de hoy.</string>
+
+    <!-- Actualizaciones en la app -->
+    <string name="update_check_button">Buscar actualizaciones</string>
+    <string name="update_checking">Buscando…</string>
+    <string name="update_up_to_date">Tienes la versión más reciente.</string>
+    <string name="update_check_failed">No se pudo verificar actualizaciones ahora.</string>
+    <string name="update_dialog_title">Actualización disponible (v%1$s)</string>
+    <string name="update_dialog_versions">Instalada: v%1$s → Nueva: v%2$s</string>
+    <string name="update_action_download">Descargar</string>
+    <string name="update_action_later">Más tarde</string>
+    <string name="update_privacy_note">Solo consulta releases públicos en api.github.com. No envía datos personales ni de salud.</string>
 </resources>

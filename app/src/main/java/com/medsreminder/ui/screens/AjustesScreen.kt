@@ -27,10 +27,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.medsreminder.R
 import com.medsreminder.core.alarm.AlarmSettings
+import com.medsreminder.data.update.GitHubUpdateChecker
+import com.medsreminder.data.update.UpdateCheckResult
+import com.medsreminder.data.update.UpdateInfo
+import com.medsreminder.ui.components.UpdateAvailableDialog
 import com.medsreminder.ui.dialogs.BatteryOptimizationDialog
 import com.medsreminder.ui.main.MainUiIntent
 import com.medsreminder.ui.main.MainUiState
 import com.medsreminder.ui.theme.SuccessGreen
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,6 +48,21 @@ fun AjustesScreen(
     var showBatteryDialog by remember { mutableStateOf(false) }
     var showRingTimeoutDialog by remember { mutableStateOf(false) }
     var showSnoozeIntervalDialog by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+    var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+    val scope = rememberCoroutineScope()
+
+    availableUpdate?.let { info ->
+        UpdateAvailableDialog(
+            info = info,
+            onDismissLater = {
+                GitHubUpdateChecker.dismissVersion(context, info.latestVersion)
+                availableUpdate = null
+            },
+            onDownloaded = { availableUpdate = null }
+        )
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -314,6 +334,48 @@ fun AjustesScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = updateStatusMessage ?: stringResource(R.string.update_privacy_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FilledTonalButton(
+                        enabled = !isCheckingUpdate,
+                        onClick = {
+                            scope.launch {
+                                isCheckingUpdate = true
+                                updateStatusMessage = null
+                                when (
+                                    val result = GitHubUpdateChecker.checkForUpdate(
+                                        context = context,
+                                        owner = "AnaCataVC",
+                                        repo = "meds-reminder",
+                                        force = true
+                                    )
+                                ) {
+                                    is UpdateCheckResult.Available -> availableUpdate = result.info
+                                    is UpdateCheckResult.UpToDate -> {
+                                        updateStatusMessage = context.getString(R.string.update_up_to_date)
+                                    }
+                                    is UpdateCheckResult.Error -> {
+                                        updateStatusMessage = context.getString(R.string.update_check_failed)
+                                    }
+                                    is UpdateCheckResult.SkippedCooldown -> Unit
+                                }
+                                isCheckingUpdate = false
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = if (isCheckingUpdate) {
+                                stringResource(R.string.update_checking)
+                            } else {
+                                stringResource(R.string.update_check_button)
+                            }
+                        )
+                    }
                 }
             }
 
