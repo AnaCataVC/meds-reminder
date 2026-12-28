@@ -49,29 +49,26 @@ jobs:
         if: always()
         run: rm -f keystore.jks
 
-      - name: Package Release Assets
+      - name: Package Release Asset
         run: |
           TAG_NAME="${{ github.ref_name }}"
           APK_SRC="app/build/outputs/apk/release/app-release.apk"
           APK_DEST="meds-reminder-${TAG_NAME}-release.apk"
-          
+
           if [ ! -f "$APK_SRC" ]; then
             echo "Error: Release APK not found at $APK_SRC"
             exit 1
           fi
-          
-          cp "$APK_SRC" "$APK_DEST"
-          sha256sum "$APK_DEST" > "${APK_DEST}.sha256"
-          
-          echo "ASSET_APK=$APK_DEST" >> $GITHUB_ENV
-          echo "ASSET_SHA=${APK_DEST}.sha256" >> $GITHUB_ENV
 
-      - name: Upload Release Assets to GitHub Release
+          cp "$APK_SRC" "$APK_DEST"
+
+          echo "ASSET_APK=$APK_DEST" >> $GITHUB_ENV
+
+      - name: Upload Release Asset to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             ${{ env.ASSET_APK }}
-            ${{ env.ASSET_SHA }}
           draft: false
           prerelease: false
           generate_release_notes: true
